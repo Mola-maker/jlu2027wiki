@@ -1,0 +1,4 @@
+﻿使用 Python 3.12，安装 numpy 和 Pillow 后运行：
+python generate_dataset.py --output ./microneedle_dataset
+
+程序按固定样本参数生成 MN001 至 MN024，输出原图、JSON/CSV 标注、实例掩膜、参考图、总览和汇总表。请使用空输出目录；存在对应标注文件时程序会复用该样本。中文字体默认为 C:/Windows/Fonts/msyh.ttc 和 msyhbd.ttc，可在 get_font 中替换。图像为教学用几何与成像仿真，没有实际显微系统标定。

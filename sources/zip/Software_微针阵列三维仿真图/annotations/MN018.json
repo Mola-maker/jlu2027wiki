@@ -1,0 +1,1314 @@
+{
+  "schema_version": "1.0",
+  "image_id": "MN018",
+  "file_name": "MN018.png",
+  "image_type": "synthetic_3d_geometry_render",
+  "width": 1024,
+  "height": 800,
+  "rows": 6,
+  "cols": 8,
+  "expected_slots": 48,
+  "present_needles": 45,
+  "class_counts": {
+    "normal": 36,
+    "missing": 3,
+    "truncated": 3,
+    "bent": 3,
+    "short": 3
+  },
+  "pixel_origin": "top_left",
+  "row_order": "world_y_increasing; see reference overlay",
+  "bbox_format": "x_y_width_height; visible silhouette excluding shadow",
+  "instance_mask_background": 0,
+  "camera": {
+    "projection": "orthographic",
+    "elevation_deg": 44.498,
+    "azimuth_deg": -0.334
+  },
+  "seed": 20278232,
+  "profile": {
+    "key": "mixed",
+    "counts": {
+      "missing": 3,
+      "truncated": 3,
+      "bent": 3,
+      "short": 3
+    },
+    "angle": 43.8,
+    "noise": 0.007560000000000001,
+    "blur": 0.25
+  },
+  "slots": [
+    {
+      "instance_id": 1,
+      "row": 1,
+      "col": 1,
+      "class_name": "bent",
+      "class_id": 3,
+      "expected_base_xy_px": [
+        96.033,
+        657.272
+      ],
+      "expected_tip_xy_px": [
+        96.033,
+        596.415
+      ],
+      "visible_bbox_xywh": [
+        62,
+        608,
+        53,
+        63
+      ],
+      "visible_area_px": 1602,
+      "geometry": {
+        "height_scene_units": 0.7850862268290902,
+        "tip_bend_scene_units": 0.35091962707670127,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 2,
+      "row": 1,
+      "col": 2,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        216.728,
+        655.97
+      ],
+      "expected_tip_xy_px": [
+        216.728,
+        595.113
+      ],
+      "visible_bbox_xywh": [
+        196,
+        592,
+        42,
+        78
+      ],
+      "visible_area_px": 1851,
+      "geometry": {
+        "height_scene_units": 0.8054272114115666,
+        "tip_bend_scene_units": -0.013295801779723159,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 3,
+      "row": 1,
+      "col": 3,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        334.854,
+        655.444
+      ],
+      "expected_tip_xy_px": [
+        334.854,
+        594.587
+      ],
+      "visible_bbox_xywh": [
+        314,
+        593,
+        41,
+        76
+      ],
+      "visible_area_px": 1785,
+      "geometry": {
+        "height_scene_units": 0.7869737051704052,
+        "tip_bend_scene_units": 0.014757829526456233,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 4,
+      "row": 1,
+      "col": 4,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        454.627,
+        656.427
+      ],
+      "expected_tip_xy_px": [
+        454.627,
+        595.57
+      ],
+      "visible_bbox_xywh": [
+        434,
+        594,
+        41,
+        76
+      ],
+      "visible_area_px": 1794,
+      "geometry": {
+        "height_scene_units": 0.8031711445922053,
+        "tip_bend_scene_units": -0.017691535416264052,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 5,
+      "row": 1,
+      "col": 5,
+      "class_name": "truncated",
+      "class_id": 2,
+      "expected_base_xy_px": [
+        572.697,
+        654.774
+      ],
+      "expected_tip_xy_px": [
+        572.697,
+        593.917
+      ],
+      "visible_bbox_xywh": [
+        552,
+        616,
+        40,
+        52
+      ],
+      "visible_area_px": 1462,
+      "geometry": {
+        "height_scene_units": 0.4013360383193599,
+        "tip_bend_scene_units": -0.0013860758433312003,
+        "fracture_fraction": 0.5121363714636347
+      }
+    },
+    {
+      "instance_id": 6,
+      "row": 1,
+      "col": 6,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        694.65,
+        654.692
+      ],
+      "expected_tip_xy_px": [
+        694.65,
+        593.836
+      ],
+      "visible_bbox_xywh": [
+        674,
+        594,
+        41,
+        75
+      ],
+      "visible_area_px": 1773,
+      "geometry": {
+        "height_scene_units": 0.7839895157935345,
+        "tip_bend_scene_units": -0.005091153358903683,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 7,
+      "row": 1,
+      "col": 7,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        810.713,
+        654.612
+      ],
+      "expected_tip_xy_px": [
+        810.713,
+        593.756
+      ],
+      "visible_bbox_xywh": [
+        790,
+        592,
+        41,
+        77
+      ],
+      "visible_area_px": 1822,
+      "geometry": {
+        "height_scene_units": 0.8097755321225262,
+        "tip_bend_scene_units": 0.000586290991616542,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 8,
+      "row": 1,
+      "col": 8,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        930.278,
+        653.775
+      ],
+      "expected_tip_xy_px": [
+        930.278,
+        592.919
+      ],
+      "visible_bbox_xywh": [
+        910,
+        594,
+        41,
+        74
+      ],
+      "visible_area_px": 1758,
+      "geometry": {
+        "height_scene_units": 0.7761681472219515,
+        "tip_bend_scene_units": 0.017510156231521135,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 9,
+      "row": 2,
+      "col": 1,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        96.798,
+        566.96
+      ],
+      "expected_tip_xy_px": [
+        96.798,
+        506.104
+      ],
+      "visible_bbox_xywh": [
+        76,
+        506,
+        42,
+        75
+      ],
+      "visible_area_px": 1802,
+      "geometry": {
+        "height_scene_units": 0.7918618325098459,
+        "tip_bend_scene_units": 0.01665376446730519,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 10,
+      "row": 2,
+      "col": 2,
+      "class_name": "short",
+      "class_id": 4,
+      "expected_base_xy_px": [
+        216.721,
+        565.888
+      ],
+      "expected_tip_xy_px": [
+        216.721,
+        505.031
+      ],
+      "visible_bbox_xywh": [
+        197,
+        537,
+        40,
+        42
+      ],
+      "visible_area_px": 1071,
+      "geometry": {
+        "height_scene_units": 0.37225878527624073,
+        "tip_bend_scene_units": -0.010251467615863265,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 11,
+      "row": 2,
+      "col": 3,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        335.321,
+        564.109
+      ],
+      "expected_tip_xy_px": [
+        335.321,
+        503.252
+      ],
+      "visible_bbox_xywh": [
+        315,
+        505,
+        41,
+        73
+      ],
+      "visible_area_px": 1725,
+      "geometry": {
+        "height_scene_units": 0.7712766703201366,
+        "tip_bend_scene_units": -0.0018520534060017099,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 12,
+      "row": 2,
+      "col": 4,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        455.113,
+        565.794
+      ],
+      "expected_tip_xy_px": [
+        455.113,
+        504.938
+      ],
+      "visible_bbox_xywh": [
+        435,
+        505,
+        40,
+        75
+      ],
+      "visible_area_px": 1758,
+      "geometry": {
+        "height_scene_units": 0.7965106776077788,
+        "tip_bend_scene_units": -0.00836880344926716,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 13,
+      "row": 2,
+      "col": 5,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        572.268,
+        562.517
+      ],
+      "expected_tip_xy_px": [
+        572.268,
+        501.66
+      ],
+      "visible_bbox_xywh": [
+        552,
+        500,
+        40,
+        76
+      ],
+      "visible_area_px": 1733,
+      "geometry": {
+        "height_scene_units": 0.8053218361118404,
+        "tip_bend_scene_units": 0.0007294936710922035,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 14,
+      "row": 2,
+      "col": 6,
+      "class_name": "missing",
+      "class_id": 1,
+      "expected_base_xy_px": [
+        691.988,
+        562.908
+      ],
+      "expected_tip_xy_px": [
+        691.988,
+        502.051
+      ],
+      "visible_bbox_xywh": null,
+      "visible_area_px": 0,
+      "geometry": null
+    },
+    {
+      "instance_id": 15,
+      "row": 2,
+      "col": 7,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        810.728,
+        563.15
+      ],
+      "expected_tip_xy_px": [
+        810.728,
+        502.293
+      ],
+      "visible_bbox_xywh": [
+        789,
+        502,
+        42,
+        76
+      ],
+      "visible_area_px": 1773,
+      "geometry": {
+        "height_scene_units": 0.7782774463518884,
+        "tip_bend_scene_units": 0.013435360739856687,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 16,
+      "row": 2,
+      "col": 8,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        929.51,
+        562.468
+      ],
+      "expected_tip_xy_px": [
+        929.51,
+        501.611
+      ],
+      "visible_bbox_xywh": [
+        908,
+        505,
+        43,
+        72
+      ],
+      "visible_area_px": 1792,
+      "geometry": {
+        "height_scene_units": 0.7636110307380964,
+        "tip_bend_scene_units": -0.016853244554494756,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 17,
+      "row": 3,
+      "col": 1,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        96.223,
+        474.952
+      ],
+      "expected_tip_xy_px": [
+        96.223,
+        414.095
+      ],
+      "visible_bbox_xywh": [
+        75,
+        411,
+        41,
+        78
+      ],
+      "visible_area_px": 1819,
+      "geometry": {
+        "height_scene_units": 0.8114017098127426,
+        "tip_bend_scene_units": 0.009490626249796748,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 18,
+      "row": 3,
+      "col": 2,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        215.866,
+        473.904
+      ],
+      "expected_tip_xy_px": [
+        215.866,
+        413.047
+      ],
+      "visible_bbox_xywh": [
+        194,
+        414,
+        42,
+        74
+      ],
+      "visible_area_px": 1725,
+      "geometry": {
+        "height_scene_units": 0.7687551077635464,
+        "tip_bend_scene_units": 0.00654301531477924,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 19,
+      "row": 3,
+      "col": 3,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        335.195,
+        474.28
+      ],
+      "expected_tip_xy_px": [
+        335.195,
+        413.423
+      ],
+      "visible_bbox_xywh": [
+        315,
+        414,
+        41,
+        75
+      ],
+      "visible_area_px": 1782,
+      "geometry": {
+        "height_scene_units": 0.7812315790014213,
+        "tip_bend_scene_units": -0.01726710455276232,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 20,
+      "row": 3,
+      "col": 4,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        452.131,
+        473.66
+      ],
+      "expected_tip_xy_px": [
+        452.131,
+        412.803
+      ],
+      "visible_bbox_xywh": [
+        431,
+        414,
+        41,
+        74
+      ],
+      "visible_area_px": 1711,
+      "geometry": {
+        "height_scene_units": 0.7819438093077385,
+        "tip_bend_scene_units": 0.00828403000917228,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 21,
+      "row": 3,
+      "col": 5,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        572.164,
+        473.409
+      ],
+      "expected_tip_xy_px": [
+        572.164,
+        412.552
+      ],
+      "visible_bbox_xywh": [
+        552,
+        411,
+        41,
+        77
+      ],
+      "visible_area_px": 1785,
+      "geometry": {
+        "height_scene_units": 0.8076657363544479,
+        "tip_bend_scene_units": -0.0064174296384285675,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 22,
+      "row": 3,
+      "col": 6,
+      "class_name": "short",
+      "class_id": 4,
+      "expected_base_xy_px": [
+        691.495,
+        472.331
+      ],
+      "expected_tip_xy_px": [
+        691.495,
+        411.474
+      ],
+      "visible_bbox_xywh": [
+        670,
+        439,
+        41,
+        48
+      ],
+      "visible_area_px": 1203,
+      "geometry": {
+        "height_scene_units": 0.4304890159407612,
+        "tip_bend_scene_units": 0.003678205018733773,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 23,
+      "row": 3,
+      "col": 7,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        809.608,
+        471.437
+      ],
+      "expected_tip_xy_px": [
+        809.608,
+        410.581
+      ],
+      "visible_bbox_xywh": [
+        788,
+        411,
+        42,
+        75
+      ],
+      "visible_area_px": 1809,
+      "geometry": {
+        "height_scene_units": 0.775820348681779,
+        "tip_bend_scene_units": 0.00656801748870027,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 24,
+      "row": 3,
+      "col": 8,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        927.945,
+        471.828
+      ],
+      "expected_tip_xy_px": [
+        927.945,
+        410.971
+      ],
+      "visible_bbox_xywh": [
+        908,
+        413,
+        40,
+        73
+      ],
+      "visible_area_px": 1676,
+      "geometry": {
+        "height_scene_units": 0.7678054783018439,
+        "tip_bend_scene_units": 0.01792826055291323,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 25,
+      "row": 4,
+      "col": 1,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        95.755,
+        385.039
+      ],
+      "expected_tip_xy_px": [
+        95.755,
+        324.183
+      ],
+      "visible_bbox_xywh": [
+        75,
+        323,
+        40,
+        76
+      ],
+      "visible_area_px": 1723,
+      "geometry": {
+        "height_scene_units": 0.7881842821096778,
+        "tip_bend_scene_units": 0.018436274980840887,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 26,
+      "row": 4,
+      "col": 2,
+      "class_name": "truncated",
+      "class_id": 2,
+      "expected_base_xy_px": [
+        216.025,
+        383.42
+      ],
+      "expected_tip_xy_px": [
+        216.025,
+        322.564
+      ],
+      "visible_bbox_xywh": [
+        195,
+        346,
+        42,
+        51
+      ],
+      "visible_area_px": 1514,
+      "geometry": {
+        "height_scene_units": 0.3628990846651879,
+        "tip_bend_scene_units": -0.009960629116556525,
+        "fracture_fraction": 0.46366788176970186
+      }
+    },
+    {
+      "instance_id": 27,
+      "row": 4,
+      "col": 3,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        332.577,
+        382.344
+      ],
+      "expected_tip_xy_px": [
+        332.577,
+        321.487
+      ],
+      "visible_bbox_xywh": [
+        312,
+        322,
+        42,
+        75
+      ],
+      "visible_area_px": 1836,
+      "geometry": {
+        "height_scene_units": 0.7987247005011981,
+        "tip_bend_scene_units": 0.017057349786685484,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 28,
+      "row": 4,
+      "col": 4,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        451.788,
+        382.39
+      ],
+      "expected_tip_xy_px": [
+        451.788,
+        321.533
+      ],
+      "visible_bbox_xywh": [
+        430,
+        322,
+        42,
+        75
+      ],
+      "visible_area_px": 1797,
+      "geometry": {
+        "height_scene_units": 0.7707483091333749,
+        "tip_bend_scene_units": -0.014007144714762488,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 29,
+      "row": 4,
+      "col": 5,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        570.155,
+        381.869
+      ],
+      "expected_tip_xy_px": [
+        570.155,
+        321.012
+      ],
+      "visible_bbox_xywh": [
+        550,
+        319,
+        41,
+        77
+      ],
+      "visible_area_px": 1823,
+      "geometry": {
+        "height_scene_units": 0.8137315233615035,
+        "tip_bend_scene_units": -0.0037583538101008535,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 30,
+      "row": 4,
+      "col": 6,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        689.845,
+        382.911
+      ],
+      "expected_tip_xy_px": [
+        689.845,
+        322.055
+      ],
+      "visible_bbox_xywh": [
+        669,
+        320,
+        42,
+        77
+      ],
+      "visible_area_px": 1843,
+      "geometry": {
+        "height_scene_units": 0.8064871224395712,
+        "tip_bend_scene_units": 0.010048643319294767,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 31,
+      "row": 4,
+      "col": 7,
+      "class_name": "missing",
+      "class_id": 1,
+      "expected_base_xy_px": [
+        809.301,
+        380.635
+      ],
+      "expected_tip_xy_px": [
+        809.301,
+        319.778
+      ],
+      "visible_bbox_xywh": null,
+      "visible_area_px": 0,
+      "geometry": null
+    },
+    {
+      "instance_id": 32,
+      "row": 4,
+      "col": 8,
+      "class_name": "bent",
+      "class_id": 3,
+      "expected_base_xy_px": [
+        927.147,
+        380.947
+      ],
+      "expected_tip_xy_px": [
+        927.147,
+        320.09
+      ],
+      "visible_bbox_xywh": [
+        893,
+        326,
+        54,
+        69
+      ],
+      "visible_area_px": 1714,
+      "geometry": {
+        "height_scene_units": 0.8109397198362214,
+        "tip_bend_scene_units": 0.3276662241569353,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 33,
+      "row": 5,
+      "col": 1,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        95.976,
+        293.717
+      ],
+      "expected_tip_xy_px": [
+        95.976,
+        232.86
+      ],
+      "visible_bbox_xywh": [
+        74,
+        230,
+        42,
+        78
+      ],
+      "visible_area_px": 1857,
+      "geometry": {
+        "height_scene_units": 0.8131360213711231,
+        "tip_bend_scene_units": 0.008170307616574895,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 34,
+      "row": 5,
+      "col": 2,
+      "class_name": "truncated",
+      "class_id": 2,
+      "expected_base_xy_px": [
+        213.162,
+        293.019
+      ],
+      "expected_tip_xy_px": [
+        213.162,
+        232.163
+      ],
+      "visible_bbox_xywh": [
+        193,
+        250,
+        41,
+        57
+      ],
+      "visible_area_px": 1584,
+      "geometry": {
+        "height_scene_units": 0.46668577705111075,
+        "tip_bend_scene_units": -0.013938006314738821,
+        "fracture_fraction": 0.5897256157491478
+      }
+    },
+    {
+      "instance_id": 35,
+      "row": 5,
+      "col": 3,
+      "class_name": "short",
+      "class_id": 4,
+      "expected_base_xy_px": [
+        334.257,
+        292.146
+      ],
+      "expected_tip_xy_px": [
+        334.257,
+        231.289
+      ],
+      "visible_bbox_xywh": [
+        314,
+        261,
+        40,
+        45
+      ],
+      "visible_area_px": 1107,
+      "geometry": {
+        "height_scene_units": 0.40745192069117375,
+        "tip_bend_scene_units": 0.014760846256241234,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 36,
+      "row": 5,
+      "col": 4,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        453.767,
+        292.673
+      ],
+      "expected_tip_xy_px": [
+        453.767,
+        231.816
+      ],
+      "visible_bbox_xywh": [
+        433,
+        230,
+        42,
+        78
+      ],
+      "visible_area_px": 1865,
+      "geometry": {
+        "height_scene_units": 0.8092663433194769,
+        "tip_bend_scene_units": -0.01730694130569796,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 37,
+      "row": 5,
+      "col": 5,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        569.488,
+        290.819
+      ],
+      "expected_tip_xy_px": [
+        569.488,
+        229.962
+      ],
+      "visible_bbox_xywh": [
+        549,
+        229,
+        41,
+        76
+      ],
+      "visible_area_px": 1829,
+      "geometry": {
+        "height_scene_units": 0.8024059308636389,
+        "tip_bend_scene_units": 0.014894571337501933,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 38,
+      "row": 5,
+      "col": 6,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        690.023,
+        290.005
+      ],
+      "expected_tip_xy_px": [
+        690.023,
+        229.148
+      ],
+      "visible_bbox_xywh": [
+        670,
+        231,
+        41,
+        73
+      ],
+      "visible_area_px": 1769,
+      "geometry": {
+        "height_scene_units": 0.7746891793378073,
+        "tip_bend_scene_units": -0.011962225351371803,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 39,
+      "row": 5,
+      "col": 7,
+      "class_name": "missing",
+      "class_id": 1,
+      "expected_base_xy_px": [
+        806.624,
+        291.261
+      ],
+      "expected_tip_xy_px": [
+        806.624,
+        230.404
+      ],
+      "visible_bbox_xywh": null,
+      "visible_area_px": 0,
+      "geometry": null
+    },
+    {
+      "instance_id": 40,
+      "row": 5,
+      "col": 8,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        927.163,
+        289.604
+      ],
+      "expected_tip_xy_px": [
+        927.163,
+        228.748
+      ],
+      "visible_bbox_xywh": [
+        906,
+        228,
+        41,
+        76
+      ],
+      "visible_area_px": 1712,
+      "geometry": {
+        "height_scene_units": 0.7909169741566942,
+        "tip_bend_scene_units": -0.005934456201001894,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 41,
+      "row": 6,
+      "col": 1,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        94.326,
+        203.308
+      ],
+      "expected_tip_xy_px": [
+        94.326,
+        142.451
+      ],
+      "visible_bbox_xywh": [
+        73,
+        144,
+        43,
+        74
+      ],
+      "visible_area_px": 1801,
+      "geometry": {
+        "height_scene_units": 0.763776886985902,
+        "tip_bend_scene_units": -0.006339011890737721,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 42,
+      "row": 6,
+      "col": 2,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        212.292,
+        201.325
+      ],
+      "expected_tip_xy_px": [
+        212.292,
+        140.468
+      ],
+      "visible_bbox_xywh": [
+        192,
+        142,
+        41,
+        74
+      ],
+      "visible_area_px": 1781,
+      "geometry": {
+        "height_scene_units": 0.7714767663032949,
+        "tip_bend_scene_units": 0.0035305832468000213,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 43,
+      "row": 6,
+      "col": 3,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        332.338,
+        202.115
+      ],
+      "expected_tip_xy_px": [
+        332.338,
+        141.259
+      ],
+      "visible_bbox_xywh": [
+        312,
+        138,
+        41,
+        78
+      ],
+      "visible_area_px": 1791,
+      "geometry": {
+        "height_scene_units": 0.8160441437879985,
+        "tip_bend_scene_units": 0.013819770587497535,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 44,
+      "row": 6,
+      "col": 4,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        448.444,
+        200.838
+      ],
+      "expected_tip_xy_px": [
+        448.444,
+        139.981
+      ],
+      "visible_bbox_xywh": [
+        427,
+        137,
+        42,
+        78
+      ],
+      "visible_area_px": 1826,
+      "geometry": {
+        "height_scene_units": 0.8162131743811609,
+        "tip_bend_scene_units": 0.0014637076360230273,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 45,
+      "row": 6,
+      "col": 5,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        569.725,
+        202.0
+      ],
+      "expected_tip_xy_px": [
+        569.725,
+        141.143
+      ],
+      "visible_bbox_xywh": [
+        550,
+        139,
+        40,
+        77
+      ],
+      "visible_area_px": 1751,
+      "geometry": {
+        "height_scene_units": 0.8066770296414915,
+        "tip_bend_scene_units": -0.002464196822125599,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 46,
+      "row": 6,
+      "col": 6,
+      "class_name": "bent",
+      "class_id": 3,
+      "expected_base_xy_px": [
+        688.251,
+        199.215
+      ],
+      "expected_tip_xy_px": [
+        688.251,
+        138.358
+      ],
+      "visible_bbox_xywh": [
+        653,
+        149,
+        55,
+        64
+      ],
+      "visible_area_px": 1628,
+      "geometry": {
+        "height_scene_units": 0.8137960494416631,
+        "tip_bend_scene_units": 0.3640686719430037,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 47,
+      "row": 6,
+      "col": 7,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        805.498,
+        199.674
+      ],
+      "expected_tip_xy_px": [
+        805.498,
+        138.817
+      ],
+      "visible_bbox_xywh": [
+        785,
+        141,
+        41,
+        72
+      ],
+      "visible_area_px": 1696,
+      "geometry": {
+        "height_scene_units": 0.7640685484533725,
+        "tip_bend_scene_units": -0.010881954584453962,
+        "fracture_fraction": 1.0
+      }
+    },
+    {
+      "instance_id": 48,
+      "row": 6,
+      "col": 8,
+      "class_name": "normal",
+      "class_id": 0,
+      "expected_base_xy_px": [
+        925.355,
+        200.197
+      ],
+      "expected_tip_xy_px": [
+        925.355,
+        139.34
+      ],
+      "visible_bbox_xywh": [
+        904,
+        136,
+        41,
+        78
+      ],
+      "visible_area_px": 1748,
+      "geometry": {
+        "height_scene_units": 0.8121559950948032,
+        "tip_bend_scene_units": -0.015749578744281494,
+        "fracture_fraction": 1.0
+      }
+    }
+  ],
+  "instance_mask_file": "masks/MN018_instances.png",
+  "reference_overlay_file": "reference_overlays/MN018_reference.png"
+}
