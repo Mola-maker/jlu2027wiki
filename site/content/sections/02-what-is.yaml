@@ -1,0 +1,26 @@
+id: what-is
+order: 2
+nav: { zh: 思路, en: Idea }
+title:
+  zh: 在角质层上开出很小的通路
+  en: Opening tiny paths through the stratum corneum
+blocks:
+  - id: s2-definition
+    kind: background
+    sources: [intro2027#p2]
+    zh: 微针是尺寸以微米计的针状结构，1 毫米等于 1000 微米。常见的微针贴片由一片背衬和一组排在背衬上的短针组成。背衬传递按压力，针尖把力集中在很小的接触面上，使针体能够跨过角质层。
+    en: Microneedles are needle-shaped structures measured in micrometres; one millimetre is 1000 micrometres. A typical microneedle patch has a backing with an array of short needles on it. The backing transmits the pressing force, and each tip concentrates that force onto a very small contact area, so the needle can cross the stratum corneum.
+
+  - id: s2-uses
+    kind: background
+    sources: [intro2027#p2]
+    zh: 同一种外形可以做三件事，成功标准各不相同。局部递送，看某种成分能否到达目标部位。采样，看能否取回足量的组织液。传感，看接触组织液后能否得到可靠的读数。
+    en: The same shape can do three jobs, each judged differently. For local delivery, the question is whether an ingredient reaches its target. For sampling, whether enough interstitial fluid is collected. For sensing, whether contact with interstitial fluid gives a reliable reading.
+
+  - id: s2-figure
+    kind: demo
+    role: figure
+    still: s2.webp
+    sources: [stills2026]
+    zh: 示意，未按比例。一片微针贴片：背衬和排在上面的短针。
+    en: Illustrative, not to scale. A microneedle patch with its backing and the array of short needles on it.

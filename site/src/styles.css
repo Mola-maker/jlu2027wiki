@@ -1,0 +1,383 @@
+:root {
+  --canvas: #15171b;
+  --canvas-raised: #1e2126;
+  --card: rgba(246, 245, 241, 0.96);
+  --ink: #1b1d21;
+  --ink-soft: #4a4f57;
+  --line: #d6d4cc;
+  --on-canvas: #e9e7e1;
+  --on-canvas-soft: #a9adb4;
+  /* The only accent: it marks where something goes wrong. */
+  --accent: #e8743b;
+  --focus: #7fb4ff;
+  --radius: 10px;
+  --measure: 44rem;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", "Segoe UI", Roboto, sans-serif;
+  line-height: 1.75;
+  color: var(--on-canvas);
+  background: var(--canvas);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius);
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+#app {
+  display: grid;
+  grid-template-columns: minmax(0, var(--measure)) 12rem;
+  gap: 0 3rem;
+  justify-content: center;
+  padding: 0 1.25rem;
+}
+
+.masthead,
+main,
+.sources {
+  grid-column: 1;
+}
+
+.masthead {
+  padding: 4rem 0 2rem;
+}
+
+.masthead-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+h1 {
+  font-size: clamp(1.6rem, 4vw, 2.3rem);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.subtitle {
+  margin: 0.5rem 0 0;
+  color: var(--on-canvas-soft);
+}
+
+.lang-switch {
+  flex: none;
+  font: inherit;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--on-canvas-soft);
+  background: transparent;
+  color: var(--on-canvas);
+  cursor: pointer;
+}
+
+.lang-switch:hover {
+  background: var(--canvas-raised);
+}
+
+.legend {
+  margin: 1.5rem 0 0;
+  color: var(--on-canvas-soft);
+  font-size: 0.9rem;
+}
+
+.legend .badge {
+  margin-right: 0.25rem;
+}
+
+.progress {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: start;
+  position: sticky;
+  top: 30vh;
+  padding-top: 4rem;
+}
+
+.progress ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid #3a3e45;
+}
+
+.progress a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0 0.35rem 0.9rem;
+  color: var(--on-canvas-soft);
+  text-decoration: none;
+  margin-left: -1px;
+  border-left: 2px solid transparent;
+}
+
+.progress a:hover,
+.progress a[aria-current] {
+  color: var(--on-canvas);
+}
+
+.progress a[aria-current] {
+  border-left-color: var(--on-canvas);
+}
+
+.progress .dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+
+.progress a[aria-current] .dot {
+  background: currentColor;
+}
+
+.chapter {
+  padding: 3rem 0 2rem;
+  scroll-margin-top: 1rem;
+}
+
+.chapter-no {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.2em;
+  color: var(--on-canvas-soft);
+}
+
+.chapter h2 {
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  line-height: 1.35;
+  margin: 0.25rem 0 1.25rem;
+}
+
+.block {
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.3rem;
+  margin: 0 0 1rem;
+}
+
+.block h3 {
+  font-size: 1.05rem;
+  margin: 0.35rem 0 0;
+}
+
+.block p {
+  margin: 0.4rem 0 0;
+}
+
+.block-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #8c8f95;
+  color: var(--ink);
+  background: #ffffff;
+  white-space: nowrap;
+}
+
+.legend .badge {
+  color: var(--on-canvas);
+  background: transparent;
+  border-color: var(--on-canvas-soft);
+}
+
+.badge-research {
+  background: #e3ebf5;
+}
+
+.badge-background {
+  background: #ecebe6;
+}
+
+.badge-demo {
+  background: #e6efe9;
+}
+
+.badge-idea {
+  border-style: dashed;
+  background: transparent;
+}
+
+.badge-model {
+  background: #efe8f3;
+}
+
+.badge-relayed {
+  font-style: italic;
+  border-style: dotted;
+  background: transparent;
+}
+
+.block-idea {
+  background: rgba(246, 245, 241, 0.86);
+  outline: 1.5px dashed #8c8f95;
+  outline-offset: -6px;
+}
+
+.cites {
+  white-space: nowrap;
+}
+
+.cite {
+  color: #2d5b9a;
+  font-size: 0.85em;
+  text-decoration: none;
+}
+
+.cite:hover {
+  text-decoration: underline;
+}
+
+.needle-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.needle-types .block {
+  margin: 0;
+}
+
+.figure {
+  padding: 0;
+  overflow: hidden;
+}
+
+.figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--canvas-raised);
+}
+
+.figure figcaption {
+  padding: 0.9rem 1.3rem 1.1rem;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.sources {
+  padding: 3rem 0 5rem;
+  border-top: 1px solid #3a3e45;
+  margin-top: 2rem;
+}
+
+.sources h2 {
+  margin: 0 0 1rem;
+}
+
+.source-group h3 {
+  font-size: 1rem;
+  color: var(--on-canvas-soft);
+  margin: 1.5rem 0 0.5rem;
+}
+
+.source-list {
+  margin: 0;
+  padding-left: 2rem;
+  font-size: 0.9rem;
+  color: var(--on-canvas);
+}
+
+.source-list li {
+  margin-bottom: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.source-list li:target {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.source-list a {
+  color: var(--focus);
+}
+
+.source-list .badge-relayed {
+  margin-left: 0.4rem;
+  color: var(--on-canvas-soft);
+  border-color: var(--on-canvas-soft);
+}
+
+@media (max-width: 52rem) {
+  #app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .progress {
+    grid-column: 1;
+    grid-row: auto;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding: 0.5rem 0;
+    background: var(--canvas);
+  }
+
+  .progress ol {
+    display: flex;
+    overflow-x: auto;
+    border-left: 0;
+    gap: 0.25rem;
+  }
+
+  .progress a {
+    padding: 0.25rem 0.6rem;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+
+  .progress a[aria-current] {
+    border-bottom-color: var(--on-canvas);
+  }
+}

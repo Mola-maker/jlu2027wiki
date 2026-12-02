@@ -1,0 +1,26 @@
+id: fit
+order: 4
+nav: { zh: 卡点, en: Problem spot }
+title:
+  zh: 卡在哪里：贴片边缘贴不上
+  en: The sticking point is the edge of the patch
+blocks:
+  - id: s4-case-limit
+    kind: research
+    sources: [ju2025]
+    zh: JLU-NBBMS 的《微针技术与应用简介》评述这项研究时指出，值得改进的环节是贴合性，特别是怎样判断贴片边缘有没有接触到隆起的斑块。
+    en: In its comments on this study, JLU-NBBMS's Introduction to Microneedle Technology and Applications points out that fit is the part worth improving, especially how to tell whether the edge of the patch touches the raised plaque.
+
+  - id: s4-two-scales
+    kind: background
+    sources: [intro2027#p4]
+    zh: 微针设计有两个尺度。单根针要在接触皮肤时保持形状，整片阵列要适应有弧度、会移动的表面。单根针的受力和整片贴片的接触均匀性，要分开来看。
+    en: Microneedle design works at two scales. Each needle has to keep its shape when it meets the skin, and the whole array has to follow a curved, moving surface. The forces on a single needle and the evenness of contact across the patch need to be looked at separately.
+
+  - id: s4-figure
+    kind: demo
+    role: figure
+    still: s4.webp
+    sources: [stills2026]
+    zh: 示意，未按比例。贴片压在隆起的斑块上，中央接触，边缘悬空。
+    en: Illustrative, not to scale. A patch pressed onto a raised plaque, touching in the centre while the edge is lifted.

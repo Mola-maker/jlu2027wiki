@@ -1,0 +1,70 @@
+id: principle
+order: 3
+nav: { zh: 原理, en: Principle }
+title:
+  zh: 四种微针，四种穿过去的方式
+  en: Four kinds of microneedle, four ways across
+blocks:
+  - id: s3-intro
+    kind: background
+    sources: [intro2027#p3]
+    zh: 看一根微针，要看物质原来在哪里，接触皮肤后又靠什么到达另一侧。按这个角度，微针可以分成四种结构。
+    en: To understand a microneedle, ask where the substance starts and what carries it across once the needle touches the skin. Seen this way, microneedles fall into four structures.
+
+  - id: s3-solid
+    kind: background
+    role: needle-type
+    needle: solid
+    sources: [intro2027#p3]
+    title: { zh: 实心微针, en: Solid microneedles }
+    zh: 针体先在皮肤上形成微通道。移除针体后，外用成分可以经通道进入。观察的重点是通道是否形成、成分能否通过。
+    en: The needles first create micro-channels in the skin. After they are removed, a topical ingredient can enter through the channels. What to watch is whether channels form and whether the ingredient gets through.
+
+  - id: s3-coated
+    kind: background
+    role: needle-type
+    needle: coated
+    sources: [intro2027#p3]
+    title: { zh: 涂层微针, en: Coated microneedles }
+    zh: 成分附在针体外表面，涂层遇到液体后释放，针体可以取回。观察的重点是涂层有多少转移到皮肤里、有多少留在针上。
+    en: The ingredient sits on the outer surface of the needle. The coating is released on contact with fluid, and the needle can be withdrawn. What to watch is how much of the coating transfers into the skin and how much stays on the needle.
+
+  - id: s3-dissolving
+    kind: background
+    role: needle-type
+    needle: dissolving
+    sources: [intro2027#p3, lee2008]
+    title: { zh: 可溶微针, en: Dissolving microneedles }
+    zh: 成分分布在可溶材料内，针体接触组织液后逐渐溶解。观察的重点是针体的溶解过程和成分的释放量。
+    en: The ingredient is spread through a dissolvable material, and the needle gradually dissolves after contact with interstitial fluid. What to watch is how the needle dissolves and how much ingredient is released.
+
+  - id: s3-hollow
+    kind: background
+    role: needle-type
+    needle: hollow
+    sources: [intro2027#p3]
+    title: { zh: 中空微针, en: Hollow microneedles }
+    zh: 针体内有空腔，液体可以沿针腔流动。观察的重点是流路是否通畅、液体能否被送出或收集。
+    en: The needle has a hollow channel inside, so liquid can flow along it. What to watch is whether the flow path stays open and whether liquid can be delivered or collected.
+
+  - id: s3-case-link
+    kind: research
+    sources: [ju2025]
+    zh: 第 1 节提到的银屑病研究，用的是可溶微针。
+    en: The psoriasis study in section 1 used dissolving microneedles.
+
+  - id: s3-hydrogel
+    kind: research
+    role: material-note
+    sources: [intro2027#p3, donnelly2012]
+    title: { zh: 溶解和膨胀是两种材料行为, en: Dissolving and swelling are two material behaviours }
+    zh: 可溶微针的材料会逐步溶入周围液体。水凝胶成形的微针吸水后膨胀，仍保留相连的材料网络。Donnelly 等利用膨胀的网络连接背面的储药层和皮肤，研究中的针体可以整体取回。水凝胶说的是一种材料行为，不是第五种结构。
+    en: The material of a dissolving microneedle gradually goes into the surrounding fluid. A needle formed from hydrogel swells as it absorbs water but keeps a connected material network. Donnelly and colleagues used this swollen network to link a drug reservoir on the back of the patch to the skin, and the needles in their study could be removed whole. Hydrogel describes a material behaviour, not a fifth structure.
+
+  - id: s3-figure
+    kind: demo
+    role: figure
+    still: s3.webp
+    sources: [stills2026]
+    zh: 示意，未按比例。四种微针，从左到右是实心、涂层、可溶、中空。
+    en: Illustrative, not to scale. The four kinds of microneedle, from left to right solid, coated, dissolving and hollow.

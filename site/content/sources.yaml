@@ -1,0 +1,54 @@
+# 全站唯一的来源表。
+# type: text | image | code | asset
+# via: 原文还没读过、句子取自哪份转述材料时填写。
+# verified: 打开原文核对过页面上引用的那句话，才改成 true。
+
+- id: intro2027
+  type: text
+  cite:
+    zh: JLU-NBBMS.《2027 JLU-NBBMS 微针技术与应用简介（学生版）》. 2027 iGEM JLU-NBBMS 招新材料.
+    en: JLU-NBBMS. Introduction to Microneedle Technology and Applications (student edition). 2027 iGEM JLU-NBBMS recruitment material, in Chinese.
+  verified: true
+
+- id: ju2025
+  type: text
+  cite:
+    zh: Ju 等，2025。银屑病斑块上使用可溶微针的人体研究。完整引文待补。
+    en: Ju et al., 2025. Human study of dissolving microneedles on psoriasis plaques. Full citation pending.
+  via: intro2027
+  verified: false
+
+- id: davis2004
+  type: text
+  cite: "Davis SP, Landis BJ, Adams ZH, Allen MG, Prausnitz MR. Insertion of microneedles into skin: measurement and prediction of insertion force and needle fracture force. Journal of Biomechanics. 2004;37(8):1155-1163."
+  doi: 10.1016/j.jbiomech.2003.12.010
+  via: intro2027
+  verified: false
+
+- id: rajabi2016
+  type: text
+  cite: "Rajabi M, Roxhed N, Shafagh RZ, Haraldson T, Fischer AC, van der Wijngaart W, Stemme G, Niklaus F. Flexible and stretchable microneedle patches with integrated rigid stainless steel microneedles for transdermal biointerfacing. PLoS ONE. 2016;11(12):e0166330."
+  doi: 10.1371/journal.pone.0166330
+  via: intro2027
+  verified: false
+
+- id: lee2008
+  type: text
+  cite: "Lee JW, Park JH, Prausnitz MR. Dissolving microneedles for transdermal drug delivery. Biomaterials. 2008;29(13):2113-2124."
+  doi: 10.1016/j.biomaterials.2007.12.048
+  via: intro2027
+  verified: false
+
+- id: donnelly2012
+  type: text
+  cite: "Donnelly RF, et al. Hydrogel-forming microneedle arrays for enhanced transdermal drug delivery. Advanced Functional Materials. 2012;22(23):4879-4890."
+  doi: 10.1002/adfm.201200864
+  via: intro2027
+  verified: false
+
+- id: stills2026
+  type: image
+  cite:
+    zh: 本页静帧：由本站 blender/scripts/render_stills.py 按 shared/params.json 渲染的示意图。
+    en: Stills on this page, rendered by this site's blender/scripts/render_stills.py from shared/params.json.
+  verified: true

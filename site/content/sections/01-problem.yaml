@@ -1,0 +1,26 @@
+id: problem
+order: 1
+nav: { zh: 问题, en: Problem }
+title:
+  zh: 药膏涂在皮肤上，要先越过一道屏障
+  en: Before an ointment can work, it has to cross a barrier
+blocks:
+  - id: s1-barrier
+    kind: background
+    sources: [intro2027#p2]
+    zh: 皮肤最外层是角质层。角质层由角质细胞和细胞间的脂质组成，是许多外用成分进入皮肤的主要屏障。角质层下面依次是有活细胞的表皮和真皮。
+    en: The outermost layer of skin is the stratum corneum. It is made of corneocytes and the lipids between them, and it is the main barrier that keeps many topical ingredients out of the skin. Beneath it lie the living epidermis and then the dermis.
+
+  - id: s1-case
+    kind: research
+    sources: [ju2025]
+    zh: 一项人体研究在涂过药膏的银屑病斑块上覆盖可溶微针，借助微通道帮助药物进入皮肤。
+    en: One human study placed dissolving microneedles over psoriasis plaques that had already been treated with ointment, using tiny channels to help the drug enter the skin.
+
+  - id: s1-figure
+    kind: demo
+    role: figure
+    still: s1.webp
+    sources: [stills2026]
+    zh: 示意，未按比例。皮肤剖面，从上到下是角质层、活性表皮和真皮，表面涂有一层药膏。
+    en: Illustrative, not to scale. A cross-section of skin with the stratum corneum, viable epidermis and dermis from top to bottom, and a layer of ointment on the surface.

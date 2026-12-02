@@ -1,0 +1,59 @@
+id: outlook
+order: 6
+nav: { zh: 展望, en: Outlook }
+title:
+  zh: 还没解决的，和可以设想的
+  en: What is still open, and what we can imagine
+blocks:
+  - id: s6-open
+    kind: research
+    sources: [ju2025]
+    zh: 回到银屑病的例子。可溶微针能帮助药物越过角质层，但还要判断贴片边缘有没有接触到隆起的斑块，这仍是需要改进的环节。
+    en: Back to the psoriasis example. Dissolving microneedles can help a drug cross the stratum corneum, but we still need a way to tell whether the edge of the patch touches the raised plaque. That remains the part to improve.
+
+  - id: s6-ideas-intro
+    kind: idea
+    sources: [intro2027#p7]
+    zh: 下面四条路线，是《微针技术与应用简介》第 7 页列出的微针与合成生物学可能的结合。它们都是设想，不是已经完成的实验。
+    en: The four routes below are possible combinations of microneedles and synthetic biology, listed on page 7 of the Introduction to Microneedle Technology and Applications. They are ideas, not completed experiments.
+
+  - id: s6-idea-materials
+    kind: idea
+    sources: [intro2027#p7]
+    title: { zh: 生物制造与微针材料, en: Biomanufactured microneedle materials }
+    zh: 把微生物作为生产材料的底盘，关注它产生的多糖或蛋白能为针体和背衬提供什么性质。
+    en: Use microbes as a chassis for producing materials, and ask what properties the polysaccharides or proteins they make could give to the needles and the backing.
+
+  - id: s6-idea-delivery
+    kind: idea
+    sources: [intro2027#p7]
+    title: { zh: 功能分子与局部递送, en: Functional molecules and local delivery }
+    zh: 由生物系统生产具有特定作用的分子，把它们放进微针，形成「微针发酵罐」，并在特定条件下释放内容物。
+    en: Have a biological system produce molecules with a specific function, load them into microneedles as a "microneedle fermenter", and release the contents under set conditions.
+
+  - id: s6-idea-sensing
+    kind: idea
+    sources: [intro2027#p7]
+    title: { zh: 生物识别与信号读出, en: Biological recognition and signal readout }
+    zh: 利用生物分子识别微针取得的样本，把目标物的变化转成可读的信号，例如颜色变化或产气。
+    en: Use biomolecules to recognise samples taken by microneedles and turn changes in a target into a readable signal, such as a colour change or gas production.
+
+  - id: s6-idea-organisms
+    kind: idea
+    sources: [intro2027#p7]
+    title: { zh: 微针赋能生物递送, en: Microneedles that deliver engineered organisms }
+    zh: 用微针递送经过合成生物学改造的生物，实现治疗、诊断等功能。
+    en: Use microneedles to deliver organisms engineered with synthetic biology, for treatment, diagnosis and other functions.
+
+  - id: s6-figure
+    kind: demo
+    role: figure
+    still: s6.webp
+    sources: [stills2026]
+    zh: 示意，未按比例。线框画风表示这一节的内容是设想。
+    en: Illustrative, not to scale. The wireframe style marks the content of this section as ideas.
+
+  - id: s6-demo-note
+    kind: demo
+    zh: 本页所有静帧和 3D 画面都是示意，用来说明结构和过程。它们不是显微照片，也不代表真实产品的尺寸。
+    en: All stills and 3D views on this page are illustrations of structure and process. They are not micrographs and do not show the dimensions of a real product.

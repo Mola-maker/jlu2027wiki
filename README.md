@@ -2,7 +2,7 @@
 
 这份目录服务一个目标。你要申请进入 2027 iGEM JLU-NBBMS 的 Wiki 组。这里只整理你给出的四份原文，不代替报名表里的个人经历。
 
-知识库记录原文里的事实，每条都能回到一份来源。任务表单按日期列出要交的东西。网页本身还没有做。12 月 7 日到 12 月 12 日只有几天，草稿可以在初审结果出来前开始。未入围就停。
+知识库记录原文里的事实，每条都能回到一份来源。任务表单按日期列出要交的东西。网页的设计决定在 `设计/网站设计决策.md`，正文层（L0）在 `site/`。12 月 7 日到 12 月 12 日只有几天，草稿可以在初审结果出来前开始。未入围就停。
 
 整理完成于 2026-12-02。报名表截止是 12 月 6 日 18:00。面向非专业读者的微针网页，是初审通过后的考核作品，和最终版面试 PPT 的附件一起，在 12 月 12 日 23:59 前提交。
 
@@ -37,3 +37,24 @@ python3 scripts/check_kb.py
 ```
 
 脚本核对三件事。解开的文件是 128 个。24 张图的条件名和 `dataset_manifest.csv` 里的数量一致。知识库和任务表里仍能找到清单上的那些句子，四种针的表仍是实心、涂层、可溶、中空四行。`PASS` 只表示这三件事成立，不表示每一句都和 PDF 逐字相同。
+
+## 网站
+
+网站在 `site/`，Blender 脚本在 `blender/`，两边共用的尺寸在 `shared/params.json`。设计依据见 `设计/网站设计决策.md`。
+
+在 `site/` 目录运行：
+
+```bash
+npm ci
+npm run dev        # 本地开发
+npm run check      # 内容检查和模型哈希检查
+npm test           # 单元测试
+npm run build      # 检查、类型检查、打包到 dist/
+npm run e2e        # Playwright 冒烟测试，先 build
+```
+
+正文写在 `site/content/sections/*.yaml`，来源写在 `site/content/sources.yaml`，术语写在 `site/content/glossary.yaml`。检查规则见设计文档第 7 节。
+
+改了 `shared/params.json` 以后，在仓库根目录重新导出模型和静帧，见 `blender/README.md`。
+
+推到 `main` 后，GitHub Actions 依次跑检查、测试、打包和冒烟测试，全部通过才部署到 GitHub Pages。其他分支只跑检查，不部署。仓库设置里 Pages 的来源要选 GitHub Actions。

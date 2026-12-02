@@ -1,0 +1,79 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const SECTIONS = ["problem", "what-is", "principle", "fit", "engineering", "outlook"];
+
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+  });
+  return errors;
+}
+
+for (const lang of ["zh", "en"] as const) {
+  test(`shows all six sections with their stills in ${lang}`, async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
+    await page.goto(`./?lang=${lang}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang === "zh" ? "zh-CN" : "en");
+
+    for (const id of SECTIONS) {
+      const section = page.locator(`section#${id}`);
+      await section.scrollIntoViewIfNeeded();
+      await expect(section.locator("h2")).toBeVisible();
+      const still = section.locator("figure img");
+      await still.scrollIntoViewIfNeeded();
+      await expect.poll(() => still.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`${lang}-${id}.png`) });
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("labels every block and links every citation to a listed source", async ({ page }) => {
+  await page.goto("./");
+  const blocks = page.locator("main .block");
+  const count = await blocks.count();
+  expect(count).toBeGreaterThan(0);
+  await expect(page.locator("main .block .block-meta .badge:first-child")).toHaveCount(count);
+
+  const targets = await page.locator("a.cite").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+  expect(targets.length).toBeGreaterThan(0);
+  for (const href of new Set(targets)) {
+    await expect(page.locator(`footer.sources ${href}`)).toHaveCount(1);
+  }
+});
+
+test("lists exactly four needle types", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("#principle .needle-types > [role=listitem]")).toHaveCount(4);
+});
+
+test("switches language and remembers the choice", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "切换到英文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL(/\?lang=en$/);
+  await expect(page.locator("h1")).toContainText("Microneedles");
+
+  await page.goto("./");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("marks the section in view in the side navigation", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("section#fit").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(page.locator('.progress a[data-section="fit"]')).toHaveAttribute("aria-current", "location");
+});
+
+test("reads fully with reduced motion", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await expect(page.locator("section.chapter")).toHaveCount(SECTIONS.length);
+  await expect(page.locator("footer.sources h2")).toBeVisible();
+  expect(errors).toEqual([]);
+});

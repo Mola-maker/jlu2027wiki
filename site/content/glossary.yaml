@@ -1,0 +1,24 @@
+# 中英术语对照。中文正文出现左边的词时，英文正文必须出现右边任一写法（不区分大小写）。
+# 长词放在短词前面只是为了好读，检查不依赖顺序。
+
+- { zh: 角质层, en: [stratum corneum] }
+- { zh: 活性表皮, en: [viable epidermis] }
+- { zh: 表皮, en: [epidermis] }
+- { zh: 真皮, en: [dermis] }
+- { zh: 组织液, en: [interstitial fluid] }
+- { zh: 实心微针, en: [solid microneedle] }
+- { zh: 涂层微针, en: [coated microneedle] }
+- { zh: 可溶微针, en: [dissolving microneedle] }
+- { zh: 中空微针, en: [hollow microneedle] }
+- { zh: 微针, en: [microneedle] }
+- { zh: 柔性背衬, en: [flexible backing] }
+- { zh: 背衬, en: [backing] }
+- { zh: 贴片, en: [patch] }
+- { zh: 水凝胶, en: [hydrogel] }
+- { zh: 银屑病, en: [psoriasis] }
+- { zh: 斑块, en: [plaque] }
+- { zh: 药膏, en: [ointment] }
+- { zh: 微通道, en: [micro-channel, microchannel, tiny channel] }
+- { zh: 贴合, en: [fit, conform] }
+- { zh: 合成生物学, en: [synthetic biology] }
+- { zh: 显微照片, en: [micrograph] }

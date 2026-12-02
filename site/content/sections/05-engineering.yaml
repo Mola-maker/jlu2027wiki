@@ -1,0 +1,32 @@
+id: engineering
+order: 5
+nav: { zh: 工程, en: Engineering }
+title:
+  zh: 刺入和贴合是两回事
+  en: Getting in and fitting on are different problems
+blocks:
+  - id: s5-tip
+    kind: research
+    sources: [intro2027#p4, davis2004]
+    zh: 针尖决定最先接触皮肤的面积，针身和针根承担随后传来的载荷。Davis 等分别测量了刺入所需的力和针体断裂时的力。在所测的形状范围内，针尖接触面积越大，刺入所需的力越大。所以设计时，针尖接触面积和针身承载能力要分别考察。
+    en: The tip sets how much area touches the skin first; the shaft and base carry the load that follows. Davis and colleagues measured both the force needed to insert a needle and the force at which it breaks. Within the shapes they tested, the larger the tip contact area, the more force insertion needed. So tip contact area and shaft strength should be assessed separately.
+
+  - id: s5-backing
+    kind: research
+    sources: [intro2027#p4, rajabi2016]
+    zh: 背衬决定相邻的针能否一起贴合皮肤。Rajabi 等把刚性金属针固定到可弯曲的背衬上，观察到贴片可以随皮肤褶皱变形。采用柔性背衬时，针根连接处的稳定性也要单独评价。
+    en: The backing decides whether neighbouring needles can fit against the skin together. Rajabi and colleagues fixed rigid metal needles onto a bendable backing and observed that the patch could deform with folds in the skin. With a flexible backing, the stability of the joint at each needle's base must also be assessed on its own.
+
+  - id: s5-metrics
+    kind: background
+    sources: [intro2027#p4]
+    zh: 比较不同设计时，可以看三项指标：同一表面上，中央与边缘的接触分布；受力前后，针体的形状与完整比例；相同条件下，多个贴片之间的结果差异。
+    en: To compare designs, three measures help. How contact is distributed between the centre and the edge on the same surface. The shape and the share of intact needles before and after loading. How much results differ between patches under the same conditions.
+
+  - id: s5-figure
+    kind: demo
+    role: figure
+    still: s5.webp
+    sources: [stills2026]
+    zh: 示意，未按比例。同一个曲面上，左边是刚性背衬，右边是柔性背衬。
+    en: Illustrative, not to scale. On the same curved surface, a rigid backing on the left and a flexible backing on the right.
