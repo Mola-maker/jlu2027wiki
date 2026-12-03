@@ -23,6 +23,8 @@ export interface View {
   update(dt: number): boolean;
   /** The band of the canvas the subject should fill. */
   region(width: number, height: number): Region;
+  /** Draws the view, when it takes more than one pass; the stage has set up the camera. */
+  render?(renderer: WebGLRenderer): void;
   /** Places HTML overlays after a render. */
   afterRender?(width: number, height: number): void;
   setTier(tier: Tier): void;
@@ -85,6 +87,8 @@ export class Stage {
     // The storyboard dissolves and fills needles with clipping planes on their own materials.
     this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // A view can draw a frame in several passes; the debug panel counts them all (see tick).
+    this.renderer.info.autoReset = false;
 
     const pmrem = new PMREMGenerator(this.renderer);
     const studio = studioScene();
@@ -204,7 +208,9 @@ export class Stage {
     camera.fov = fit.fov;
     camera.aspect = fit.aspect;
     camera.setViewOffset(fit.fullWidth, fit.fullHeight, fit.offsetX, 0, fit.width, fit.height);
-    this.renderer.render(view.scene, camera);
+    this.renderer.info.reset();
+    if (view.render) view.render(this.renderer);
+    else this.renderer.render(view.scene, camera);
     view.afterRender?.(width, height);
     this.tag.style.transform = `translateX(${Math.round(region.left)}px)`;
     // The light pool and vignette in styles.css centre on the region; the canvas and overlay inherit this.

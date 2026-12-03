@@ -10,7 +10,17 @@
       {"frame": 68, "target": [0.6, 0.0, 0.15], "azimuth": -22, "elevation": 22, "distance": 9.5, "lens": 55},
       {"frame": 82, "target": [0.92, 0.0, 0.12], "azimuth": -7, "elevation": 13, "distance": 5.4, "lens": 80, "hold": true},
       {"frame": 100, "target": [0.95, 0.0, 0.18], "azimuth": -4, "elevation": 12, "distance": 4.6, "lens": 88, "hold": true},
-      {"frame": 124, "target": [0.4, 0.0, 0.5], "azimuth": -16, "elevation": 17, "distance": 9.5, "lens": 60, "hold": true}
+      {"frame": 107, "target": [0.35, 0.0, 0.3844], "azimuth": -5, "elevation": 9, "distance": 1.6, "lens": 88},
+      {"frame": 120, "target": [0.35, 0.0, 0.3844], "azimuth": -6, "elevation": 5, "distance": 0.072, "lens": 88, "hold": true},
+      {"frame": 126, "target": [0.3495, 0.0, 0.3855], "azimuth": -7, "elevation": 5, "distance": 0.07, "lens": 88, "hold": true},
+      {"frame": 150, "target": [0.3457, 0.0, 0.3859], "azimuth": -8, "elevation": 4, "distance": 0.074, "lens": 88, "hold": true},
+      {"frame": 155, "target": [0.35114, 0.0, 0.3819], "azimuth": -9, "elevation": 4, "distance": 0.03, "lens": 88},
+      {"frame": 166, "target": [0.351142, 0.0, 0.381872], "azimuth": -10, "elevation": 3, "distance": 0.0015, "lens": 88, "hold": true},
+      {"frame": 176, "target": [0.351142, 0.0, 0.381872], "azimuth": -11, "elevation": 3, "distance": 0.0014, "lens": 88, "hold": true},
+      {"frame": 202, "target": [0.351202, 0.0, 0.381869], "azimuth": -13, "elevation": 3, "distance": 0.0014, "lens": 88, "hold": true},
+      {"frame": 210, "target": [0.351142, 0.0, 0.381872], "azimuth": -12, "elevation": 6, "distance": 0.06, "lens": 84},
+      {"frame": 218, "target": [0.38, 0.0, 0.42], "azimuth": -14, "elevation": 12, "distance": 2.2, "lens": 70},
+      {"frame": 226, "target": [0.4, 0.0, 0.5], "azimuth": -16, "elevation": 17, "distance": 9.5, "lens": 60, "hold": true}
     ],
     "s2": [
       {"frame": 0, "target": [0.0, 0.0, 2.4], "azimuth": -34, "elevation": 17, "distance": 16.5, "lens": 52},
@@ -60,7 +70,11 @@
       {"frame": 56, "key": [-52, 42, 1.05], "rim": [148, 20, 1.35], "fill": 0.6, "focus": 0.55},
       {"frame": 82, "key": [-32, 34, 1.1], "rim": [150, 28, 1.0], "fill": 0.7, "focus": 0.3},
       {"frame": 100, "key": [-26, 40, 1.15], "rim": [150, 30, 0.9], "fill": 0.45, "focus": 0.85},
-      {"frame": 124, "key": [-45, 46, 1.05], "rim": [140, 26, 1.2], "fill": 0.75, "focus": 0.3}
+      {"frame": 120, "key": [-38, 36, 1.2], "rim": [150, 24, 1.1], "fill": 0.6, "focus": 0.5},
+      {"frame": 150, "key": [-38, 36, 1.2], "rim": [150, 24, 1.1], "fill": 0.6, "focus": 0.5},
+      {"frame": 166, "key": [-42, 32, 1.25], "rim": [155, 18, 1.6], "fill": 0.55, "focus": 0.4},
+      {"frame": 202, "key": [-42, 32, 1.25], "rim": [155, 18, 1.6], "fill": 0.55, "focus": 0.4},
+      {"frame": 226, "key": [-45, 46, 1.05], "rim": [140, 26, 1.2], "fill": 0.75, "focus": 0.3}
     ],
     "s2": [
       {"frame": 0, "key": [-50, 50, 1.05], "rim": [155, 22, 1.4], "fill": 0.55, "focus": 0.6},

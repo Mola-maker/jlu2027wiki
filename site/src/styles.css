@@ -844,12 +844,17 @@ html.l1 .scene .chapter-frame {
   pointer-events: none;
 }
 
-/* Keeps the captions readable over whatever the scene puts behind them. */
+/*
+ * Keeps the captions readable over whatever the scene puts behind them. Molecules packed edge to
+ * edge are a fine pattern of light and dark that no thin scrim reads over, so while they fill the
+ * shot (--scene-detail, 0 to 1, set by the storyboard) the side the captions are on darkens too.
+ */
 html.l1 .scene .chapter-frame::before {
   content: "";
   position: absolute;
   inset: 0;
   background:
+    linear-gradient(90deg, rgb(8 9 11 / calc(0.7 * var(--scene-detail, 0))), rgb(8 9 11 / calc(0.55 * var(--scene-detail, 0))) 40%, rgb(8 9 11 / 0) 60%),
     radial-gradient(ellipse 62% 58% at 0% 100%, rgba(8, 9, 11, 0.86), rgba(8, 9, 11, 0.55) 45%, rgba(8, 9, 11, 0) 75%),
     linear-gradient(0deg, rgba(8, 9, 11, 0.55), rgba(8, 9, 11, 0) 30%);
 }

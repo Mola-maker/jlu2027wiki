@@ -211,10 +211,11 @@ export class StoryEffects {
   /**
    * Section 1: the ointment drops onto the plaque from above the shot; once the block is cut open,
    * the stratum corneum lights up from the middle outwards in the colour of the caption's marked
-   * words; at the end, the study's patch lands on top of the ointment.
+   * words; after the dive into it (micro.ts), the study's patch lands on top of the ointment.
    */
   private problem(): void {
     const ointment = ["ointment_back", "ointment_front", "drug"].map((name) => this.find(name));
+    const drug = ointment[2]!;
     const patch = this.find("patch_cut");
     const rest = plaque.height + length - 0.3;
 
@@ -253,7 +254,11 @@ export class StoryEffects {
         if (frame < 10) this.hide(object);
         else this.lift(object, 6 * (1 - stage(frame, 10, 30)));
       }
-      if (frame > 102) this.place(patch, rest + 3 * (1 - stage(frame, 102, 118)));
+      // The particles stand for the drug at the scale of the plaque; inside the stratum corneum the
+      // micro levels draw it as molecules, and particles tens of micrometres across would crowd the shot.
+      if (frame > 103 && frame < 219) this.hide(drug);
+      // The patch lands as the camera pulls back out of the stratum corneum.
+      if (frame > 214) this.place(patch, rest + 3 * (1 - stage(frame, 214, 226)));
     });
   }
 

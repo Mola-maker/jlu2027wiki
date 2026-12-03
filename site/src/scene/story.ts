@@ -18,6 +18,7 @@ import {
   type BufferAttribute,
   type Material,
   type Texture,
+  type WebGLRenderer,
 } from "three";
 import shotFile from "../../../shared/story_shots.json";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -36,6 +37,7 @@ import { STAGE } from "./strings";
 import { StoryEffects, effectAnchors } from "./effects";
 import { addFinish, fitNeedleAxis, type NeedleFinishes } from "./finish";
 import { addTissue, setSkinDepth, type TissueLayer, type TissueTextures } from "./tissue";
+import { MicroLevels } from "./micro";
 
 const SHOTS = parseShots(shotFile);
 const UP: Vec3 = [0, 1, 0];
@@ -65,6 +67,15 @@ interface Label {
 function fromBlender(x: number, y: number, z: number): Vector3 {
   return new Vector3(x, z, -y);
 }
+
+/** Whether `object` is part of a micro level, which micro.ts dresses and draws. */
+function inMicro(object: Object3D): boolean {
+  for (let node: Object3D | null = object; node; node = node.parent) if (typeof node.userData.micro === "number") return true;
+  return false;
+}
+
+/** The near plane's distance as a share of the camera's distance to its target, for close shots. */
+const NEAR_SHARE = 0.02;
 
 /** Needles on the draped backing of section 4, moved with the sheet each frame. */
 /** How far below the flexible sheet, in mm, its needles' bases sit. */
@@ -174,12 +185,15 @@ export class StoryView implements View {
   private readonly fps: number;
   private readonly flex: FlexNeedles | null;
   private readonly effects: StoryEffects;
+  private readonly micro: MicroLevels;
   private readonly frames: number;
   private action: AnimationAction | null = null;
   private fov = 40;
   private readonly target = new Vector3();
   private wanted = { clip: "s1", frame: 0 };
   private applied = { clip: "", frame: -1 };
+  /** The last `--scene-detail` written, so the page restyles only when it changes. */
+  private detail = "0";
   /** The labels the beat on screen shows, and the ones its caption names. */
   private shown: LabelSpec[] = [];
   private cued = new Set<string>();
@@ -213,6 +227,8 @@ export class StoryView implements View {
     this.scene.environmentIntensity = 0.85;
     this.scene.add(root);
     this.rig = new Rig(this.scene);
+    // The micro levels are drawn on layers of their own, and three leaves out lights that are not on the camera's layers.
+    for (const light of [this.rig.key, this.rig.rim, this.rig.fill]) light.layers.enableAll();
 
     // Every material is replaced by the shared look by its Blender name; one instance per role.
     const roles = new Map<Role, MeshStandardMaterial>();
@@ -234,7 +250,7 @@ export class StoryView implements View {
     const templates = new Map<string, Mesh>();
     root.traverse((object) => {
       const mesh = object as Mesh;
-      if (!mesh.isMesh) return;
+      if (!mesh.isMesh || inMicro(mesh)) return;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       if (mesh.name.startsWith("tpl_")) templates.set(mesh.name, mesh);
@@ -305,7 +321,7 @@ export class StoryView implements View {
         addLabel(object, data.label, String(data.clip), Boolean(data.accent));
         continue;
       }
-      if (object.name.startsWith("tpl_") || (object as PerspectiveCamera).isCamera) continue;
+      if (object.name.startsWith("tpl_") || (object as PerspectiveCamera).isCamera || inMicro(object)) continue;
       this.animated.push(object);
       if (typeof data.needles === "string" && object.name !== "patch_flex") {
         this.instanceNeedles(object, JSON.parse(data.needles) as NeedleEntry[], templates, accent);
@@ -317,6 +333,8 @@ export class StoryView implements View {
       root.add(node);
       addLabel(node, anchor.key, anchor.clip, Boolean(anchor.accent));
     }
+    this.micro = new MicroLevels(root);
+    for (const anchor of this.micro.anchors) addLabel(anchor.node, anchor.key, anchor.clip, anchor.accent);
     this.setLang(lang);
     this.effects = new StoryEffects({ root, finishes, drug: dressed("drug"), idea: wire, xray });
 
@@ -404,6 +422,7 @@ export class StoryView implements View {
     if (clip === "s4") this.flex?.update(action.time * this.fps);
     this.effects.update(clip, frame);
     this.placeCamera(clip, frame);
+    this.micro.update(clip, frame, this.camera);
     this.rig.setLook(sampleLights(SHOTS.lights?.[clip], frame), this.target);
     this.applied = { clip, frame };
     return true;
@@ -416,6 +435,7 @@ export class StoryView implements View {
 
   onHide(): void {
     for (const label of this.labels) label.element.hidden = true;
+    this.setDetail("0");
     this.applied = { clip: "", frame: -1 };
   }
 
@@ -423,13 +443,20 @@ export class StoryView implements View {
     const keys = SHOTS.clips[clip];
     if (!keys) return;
     const pose = sampleShot(keys, frame);
+    // A dive to the molecules brings the camera within a micrometre of the cut face.
+    this.camera.near = Math.min(0.05, pose.distance * NEAR_SHARE);
     this.camera.position.copy(fromBlender(...cameraPosition(pose)));
     this.target.copy(fromBlender(...pose.target));
     this.camera.lookAt(this.target);
     this.fov = lensFov(pose.lens, SHOTS.sensor);
   }
 
+  render(renderer: WebGLRenderer): void {
+    this.micro.render(renderer, this.scene, this.camera);
+  }
+
   afterRender(width: number, height: number): void {
+    this.setDetail(this.micro.detail.toFixed(2));
     const frame = this.applied.frame;
     const wanted = new Map(this.shown.map((spec) => [spec.key, spec.from ?? -Infinity]));
     const point = new Vector3();
@@ -465,8 +492,17 @@ export class StoryView implements View {
     });
   }
 
+  /** Tells the page's CSS how much of the shot is fine molecular detail, which the captions' scrim deepens for. */
+  private setDetail(detail: string): void {
+    if (detail === this.detail) return;
+    this.detail = detail;
+    document.documentElement.style.setProperty("--scene-detail", detail);
+  }
+
   dispose(): void {
+    this.setDetail("0");
     this.mixer.stopAllAction();
+    this.micro.dispose();
     for (const label of this.labels) label.element.remove();
     disposeTree(this.scene);
   }

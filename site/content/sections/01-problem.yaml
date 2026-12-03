@@ -11,6 +11,54 @@ blocks:
     zh: 皮肤最外层是角质层。角质层由角质细胞和细胞间的脂质组成，是许多外用成分进入皮肤的主要屏障。角质层下面依次是有活细胞的表皮和真皮。
     en: The outermost layer of skin is the stratum corneum. It is made of corneocytes and the lipids between them, and it is the main barrier that keeps many topical ingredients out of the skin. Beneath it lie the living epidermis and then the dermis.
 
+  - id: s1-bricks
+    kind: background
+    sources: [prausnitz2008]
+    zh: 角质层只有 10 到 20 微米厚。放大看，它像砖和灰浆砌成的墙：砖是已经没有生命活动的角质细胞，主要由交联的角蛋白构成；灰浆是细胞之间的脂质，大部分排成双层。
+    en: The stratum corneum is only 10 to 20 micrometres thick. Up close it looks like a wall of bricks and mortar. The bricks are corneocytes, cells that are no longer alive and are made mostly of cross-linked keratin. The mortar is the lipid between the cells, most of it arranged in bilayers.
+
+  - id: s1-depths
+    kind: background
+    sources: [prausnitz2008, params2026]
+    zh: 角质层下面是 50 到 100 微米厚的活性表皮，里面没有血管；再往下是 1 到 2 毫米厚的真皮，含有丰富的毛细血管。本站模型取角质层 15 微米、活性表皮 70 微米。
+    en: Beneath the stratum corneum lies the viable epidermis, 50 to 100 micrometres thick and without blood vessels. Deeper still is the dermis, 1 to 2 millimetres thick and rich in capillaries. The site's model uses 15 micrometres for the stratum corneum and 70 micrometres for the viable epidermis.
+
+  - id: s1-detour
+    kind: background
+    sources: [prausnitz2008]
+    zh: 药物穿过角质层，通常是在细胞之间的脂质里扩散，绕着角质细胞走一条曲折的路。
+    en: A drug usually crosses the stratum corneum by diffusing through the lipids between the cells, along a path that winds tortuously round the corneocytes.
+
+  - id: s1-bilayer
+    kind: background
+    sources: [prausnitz2008]
+    zh: 灰浆里的脂质大部分排成双层，一层叠着一层。脂质分子有一个头部和细长的尾部；在双层里，头部排在两个表面，尾部藏在中间。
+    en: Most of the lipid in the mortar is arranged in bilayers, stacked one on another. A lipid molecule has a head group and long thin tails. In a bilayer the head groups line both faces and the tails are tucked away in the middle.
+
+  - id: s1-lipid-classes
+    kind: background
+    sources: [bouwstra2023]
+    zh: 角质层细胞之间的脂质主要有三类：神经酰胺、胆固醇和游离脂肪酸。画面里用三种颜色区分它们，颜色只是示意。
+    en: The lipids between the cells of the stratum corneum are mainly of three classes, ceramides, cholesterol and free fatty acids. The scene tells them apart by three colours, which are only illustrative.
+
+  - id: s1-lanes
+    kind: background
+    sources: [prausnitz2008]
+    zh: 亲水的分子沿脂质头部所在的区域移动，亲脂的分子沿脂质的尾部移动。这条通路对分子的结构和溶解性要求都很严格。
+    en: Hydrophilic molecules move through the regions of the lipid head groups, and lipophilic molecules through the lipid tails. The pathway is highly constrained by what it asks of a molecule's structure and solubility.
+
+  - id: s1-limit
+    kind: background
+    sources: [prausnitz2008]
+    zh: 所以，用现有方法经皮递送成功的药物，分子量一般最多几百道尔顿，明显偏向溶于脂质，每天的剂量在毫克级或更少。亲水的药物、多肽和大分子都很难经皮递送。
+    en: So the drugs that current methods deliver through the skin successfully have molecular masses of at most a few hundred daltons, strongly favour lipids over water, and need doses of milligrams a day or less. Hydrophilic drugs, peptides and macromolecules have been hard to deliver through the skin.
+
+  - id: s1-mn-pathways
+    kind: background
+    sources: [prausnitz2008]
+    zh: 微针在皮肤上开出微米级的通路。它的作用目标是角质层，但针通常会穿过表皮，扎到真皮浅层。
+    en: Microneedles open micrometre-scale pathways into the skin. They target the stratum corneum, but the needles usually pierce through the epidermis and into the superficial dermis as well.
+
   - id: s1-case
     kind: research
     sources: [ju2025]
@@ -60,10 +108,49 @@ beats:
       zh: 药物停在[角质层](sc)上面：这是许多外用成分进入皮肤的主要屏障。
       en: The drug stops on top of the [stratum corneum](sc), the main barrier that keeps many topical ingredients out of the skin.
 
+  - id: s1-bricks-beat
+    kind: background
+    frames: [100, 126]
+    labels: [corneocyte@114, mortar@116]
+    blocks: [s1-bricks]
+    more: [s1-depths]
+    caption:
+      zh: 放大角质层：[角质细胞](corneocyte)是砖，[细胞之间的脂质](mortar)是灰浆。
+      en: Zoom into the stratum corneum. The [corneocytes](corneocyte) are the bricks and the [lipids between them](mortar) are the mortar.
+
+  - id: s1-detour-beat
+    kind: background
+    frames: [126, 150]
+    labels: [route@130]
+    blocks: [s1-detour]
+    caption:
+      zh: 药物要穿过角质层，只能在灰浆里绕着砖走：[这条路](route)十分曲折。
+      en: To cross the stratum corneum, a drug has to wind round the bricks through the mortar, and [its route](route) is tortuous.
+
+  - id: s1-bilayer-beat
+    kind: background
+    frames: [150, 176]
+    labels: [bilayer@164, heads@166, tails@168]
+    blocks: [s1-bilayer]
+    more: [s1-lipid-classes]
+    caption:
+      zh: 再放大灰浆：脂质排成[双层](bilayer)，[头部](heads)排在两面，[尾部](tails)朝向中间。
+      en: Zoom into the mortar. The lipids line up in [bilayers](bilayer), with their [head groups](heads) on both faces and their [tails](tails) pointing to the middle.
+
+  - id: s1-lanes-beat
+    kind: background
+    frames: [176, 202]
+    labels: [hydrophilic@180, lipophilic@180, large@188]
+    blocks: [s1-lanes, s1-limit]
+    caption:
+      zh: "[亲水的分子](hydrophilic)沿头部所在的区域走，[亲脂的分子](lipophilic)沿尾部走，[大分子](large)很难通过。"
+      en: "[Hydrophilic molecules](hydrophilic) move through the head-group regions and [lipophilic molecules](lipophilic) through the tails. [Large molecules](large) have great difficulty getting through."
+
   - id: s1-case-beat
     kind: research
-    frames: [100, 124]
+    frames: [202, 226]
     blocks: [s1-case]
+    more: [s1-mn-pathways]
     caption:
       zh: 一项人体研究的做法：药膏涂好以后，再在上面盖一片可溶微针。
       en: One human study's approach is to put a dissolving microneedle patch on top of the ointment.

@@ -26,7 +26,7 @@ STILLS_PREVIEW=1 python blender/scripts/render_stills.py  # 低分辨率预览
 | --- | --- | --- |
 | `export.py` | `site/public/models/needles.glb` | 四种针、各自的断尖版本、涂层壳体。完整的针带 `length` 和 `tip` 两个形状键。 |
 | `export.py` | `site/public/models/skin.glb` | 角质层、活性表皮、真皮三层，斑块，药膏，网格加密的背衬。 |
-| `export.py` | `site/public/models/story.glb` | 滚动故事板：一个场景，每节一个动画片段，标签锚点。不带相机。 |
+| `export.py` | `site/public/models/story.glb` | 滚动故事板：一个场景，每节一个动画片段，标签锚点，第 1 节潜入的两级（`build_micro.py`，见下文）。不带相机。 |
 | `render_stills.py` | `site/public/stills/s1.webp` 到 `s6.webp` | 每节一张 L0 静帧，1280 × 720。皮肤用 `tissue.py` 的节点图，针用 `finish.py` 的节点图。 |
 | `bake_textures.py` | `site/public/textures/*.webp`、`shared/tissue_textures.json`、`shared/needle_textures.json` | 皮肤三组贴图和针的五组表面，见下文「皮肤贴图」「针的表面」。 |
 | `preview_story.py` | 命令行给的目录 | 用网站的相机渲染故事板的几帧，低分辨率，只看构图和时间。 |
@@ -48,6 +48,24 @@ python blender/scripts/preview_story.py /tmp/preview s1,s4 0,50,100
 网页在动画片段之上还加了一层效果（`site/src/scene/effects.ts`）：第 1 节药膏落下和角质层亮起，第 2 节成分顺着针流下，第 3 节四种针的递送过程，第 6 节的半透明示意和四个设想。它们不在 GLB 里，改了不用重新导出。
 
 片段给物体打的是绝对位置。几个小网格合并成一个物体时（例如第 1 节的药物颗粒），先对每个小网格应用位置，让合并后的原点留在世界原点，否则整组颗粒会按第一个小网格的位置偏出去。
+
+## 第 1 节的潜入
+
+`build_micro.py` 建第 1 节切面下面的两级，`build_story.py` 把它们和故事板一起导出。两级都是示意，彼此不按比例。
+
+- `micro_wall`（第 1 级）：立在切面上、跟着斑块表面弯曲的角质层砖墙，宽 0.14 毫米。砖是错缝砌的角质细胞，灰浆是一整块细胞间脂质的底板，药物分子停在药膏里。`route` 属性是药物从药膏沿灰浆绕到活性表皮的拐点。灰浆有 UV，v 按砖的行数计、缝中间是 0.5；`lamellae` 属性是第 2 级各层双层头部在 v 上的位置和颜色，网页画成重复的贴图，推近时看得出和第 2 级对齐。
+- `micro_bilayers`（第 2 级）：放在路线经过的一条横缝里，按纳米建模，缩放到双层所在的 20 纳米正好填满第 1 级的灰浆缝（0.4 微米）。有上下两块角质细胞包膜和角蛋白纤维、一块暗底（`micro_ground` 材质，网页画成压暗身后画面的一层）、三类脂质和三种移动分子的模板（`template` 属性，网页隐藏模板、按 `instances` 摆实例），`lanes` 是分子移动的高度和深度。
+- 每级空物体的属性：`micro`（层级）、`clip`（所属片段）、`resolve`（相机从多远到多近淡入，毫米）、`cover`（可选，相机在这个距离以内时这一级填满画面）。属性的完整说明在 `build_micro.py` 开头。
+- 脂质约 1900 个，每个约 200 个三角面。模板变细会直接乘上实例数，改之前先算三角面（`设计/网站设计决策.md` 第 9 节的预算是同屏 50 万）。
+
+导出时会打印两级在场景里的位置：
+
+```
+micro_wall at [0.350000, 0.000000, 0.384361]
+micro_bilayers at [0.351142, 0.000000, 0.381872]
+```
+
+`shared/story_shots.json` 里第 1 节潜入的镜头对准这两个点。改了 `DIVE_X`、层厚或砖的排列，要按新打印的位置改镜头的目标。
 
 ## 皮肤贴图
 

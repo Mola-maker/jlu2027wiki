@@ -15,6 +15,10 @@ places needles on the draped backing and colours the ones that miss the skin.
 Labels are empties named label_<clip>_<key>. The site writes the text for `key` next to the
 empty's position while its clip is between the `from` and `to` frames.
 
+Section 1 then dives below its cut face, into the stratum corneum's bricks and mortar and on into
+the lipid bilayers of the mortar. build_micro.py builds those levels; no clip keys them, the site
+fades them in as the camera comes close.
+
 The camera is not part of the file: its moves are written in shared/story_shots.json, which the
 site reads directly and preview_story.py samples through shots.py.
 """
@@ -28,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
 from mathutils import Euler, Matrix, Quaternion, Vector  # noqa: E402
 
+import build_micro  # noqa: E402
 import build_needles  # noqa: E402
 import build_skin  # noqa: E402
 import common  # noqa: E402
@@ -608,7 +613,9 @@ def build(params):
         loc, visible = home[obj.name]
         obj.location = loc
         obj.scale = (1.0, 1.0, 1.0) if visible else (0.0, 0.0, 0.0)
-    return STORY + [*tpl, *tpl_short, *LABELS]
+    # Section 1's dive below the cut face; no clip keys it, the site fades it in by camera distance.
+    micro = build_micro.build(params)
+    return STORY + [*tpl, *tpl_short, *LABELS, *micro]
 
 
 if __name__ == "__main__":
