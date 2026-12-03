@@ -67,6 +67,30 @@
   cite: "Martanto W, et al. Microinfusion using hollow microneedles. Pharmaceutical Research. 2006."
   verified: false
 
+- id: nthu2022
+  type: text
+  cite:
+    zh: NTHU-Taiwan. iGEM 2022 项目结果页，图 6 至图 7。往届 iGEM 队伍的公开项目材料。
+    en: NTHU-Taiwan. iGEM 2022 project results page, figures 6 and 7. Public project material of a past iGEM team.
+  via: intro2027
+  verified: false
+
+- id: uioslo2025
+  type: text
+  cite:
+    zh: UiOslo-Norway. iGEM 2025 项目 LactIQ 的硬件页。往届 iGEM 队伍的公开项目材料。
+    en: UiOslo-Norway. Hardware page of the iGEM 2025 project LactIQ. Public project material of a past iGEM team.
+  via: intro2027
+  verified: false
+
+- id: params2026
+  type: code
+  cite:
+    zh: 本站 shared/params.json：模型和 3D 画面共用的参数，每一项写明是假设值还是文献值。
+    en: This site's shared/params.json, the parameters shared by the models and the 3D views. Each entry says whether it is an assumption or a literature value.
+  url: https://github.com/Mola-maker/jlu2027wiki/blob/main/shared/params.json
+  verified: true
+
 - id: stills2026
   type: image
   cite:

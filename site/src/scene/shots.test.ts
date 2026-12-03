@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import shotFile from "../../../shared/story_shots.json";
-import { cameraPosition, lensFov, parseShots, sampleShot, type ShotKey } from "./shots";
+import { DEFAULT_LIGHTS, cameraPosition, lensFov, parseShots, sampleLights, sampleShot, type ShotKey } from "./shots";
 
 const key = (frame: number, distance: number, extra: Partial<ShotKey> = {}): ShotKey => ({
   frame,
@@ -79,5 +79,44 @@ describe("parseShots", () => {
     ["frames that do not rise", { ...valid, clips: { s1: [key(10, 10), key(10, 5)] } }],
   ])("rejects %s", (_name, raw) => {
     expect(() => parseShots(raw)).toThrow(/story_shots\.json/);
+  });
+});
+
+describe("sampleLights", () => {
+  it("keeps the default lights for a clip without light keys", () => {
+    expect(sampleLights(undefined, 40)).toEqual(DEFAULT_LIGHTS);
+  });
+
+  it("carries what a key leaves out from the key before it", () => {
+    const keys = [
+      { frame: 0, key: [-30, 12, 1.4] as [number, number, number] },
+      { frame: 50, focus: 1 },
+      { frame: 100, fill: 0.5 },
+    ];
+    expect(sampleLights(keys, 50)).toEqual({ key: [-30, 12, 1.4], rim: DEFAULT_LIGHTS.rim, fill: 1, focus: 1 });
+    const end = sampleLights(keys, 120);
+    expect(end.fill).toBeCloseTo(0.5, 12);
+    expect(end.focus).toBeCloseTo(1, 12);
+  });
+
+  it("moves smoothly between keys without overshooting", () => {
+    const keys = [
+      { frame: 0, key: [-60, 10, 1] as [number, number, number] },
+      { frame: 40, key: [-20, 40, 1] as [number, number, number] },
+      { frame: 80, key: [-20, 40, 1] as [number, number, number] },
+    ];
+    for (let f = 0; f <= 80; f += 1) {
+      const [azimuth, elevation] = sampleLights(keys, f).key;
+      expect(azimuth).toBeLessThanOrEqual(-20 + 1e-9);
+      expect(elevation).toBeLessThanOrEqual(40 + 1e-9);
+    }
+  });
+});
+
+describe("parseShots lights", () => {
+  it("rejects a light key with a bad triple or focus", () => {
+    const base = { about: "", sensor: 36, clips: {} };
+    expect(() => parseShots({ ...base, lights: { s1: [{ frame: 0, key: [1, 2] }] } })).toThrow(/three numbers/);
+    expect(() => parseShots({ ...base, lights: { s1: [{ frame: 0, focus: 2 }] } })).toThrow(/focus/);
   });
 });

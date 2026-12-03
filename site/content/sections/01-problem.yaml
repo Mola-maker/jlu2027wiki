@@ -24,3 +24,46 @@ blocks:
     sources: [stills2026]
     zh: 示意，未按比例。皮肤剖面，从上到下是角质层、活性表皮和真皮，表面涂有一层药膏。
     en: Illustrative, not to scale. A cross-section of skin with the stratum corneum, viable epidermis and dermis from top to bottom, and a layer of ointment on the surface.
+
+# 3D 分镜层逐拍播放第 1 节的片段。caption 是一句话的画面说明，[词](标签) 把词连到画面里的标签；
+# blocks 是这一拍的正文，more 是可以展开的细节。frames 是片段的帧，后一拍从前一拍结束的帧开始。
+beats:
+  - id: s1-plaque
+    kind: demo
+    frames: [0, 10]
+    labels: [plaque]
+    caption:
+      zh: 先看皮肤表面：中间隆起的一片，是[银屑病斑块](plaque)。
+      en: Start at the surface of the skin. The raised patch in the middle is a [psoriasis plaque](plaque).
+
+  - id: s1-ointment
+    kind: demo
+    frames: [10, 56]
+    labels: [drug@40]
+    caption:
+      zh: 涂上药膏，[药物颗粒](drug)随药膏落下，停在斑块表面。
+      en: Ointment goes on, and the [drug particles](drug) in it settle on the surface of the plaque.
+
+  - id: s1-section
+    kind: demo
+    frames: [56, 82]
+    caption:
+      zh: 把皮肤切开，看它的剖面。
+      en: Now cut the skin open and look at the cross-section.
+
+  - id: s1-barrier-beat
+    kind: background
+    frames: [82, 100]
+    labels: [ointment, sc, ve, dermis]
+    blocks: [s1-barrier]
+    caption:
+      zh: 药物停在[角质层](sc)上面：这是许多外用成分进入皮肤的主要屏障。
+      en: The drug stops on top of the [stratum corneum](sc), the main barrier that keeps many topical ingredients out of the skin.
+
+  - id: s1-case-beat
+    kind: research
+    frames: [100, 124]
+    blocks: [s1-case]
+    caption:
+      zh: 一项人体研究的做法：药膏涂好以后，再在上面盖一片可溶微针。
+      en: One human study's approach is to put a dissolving microneedle patch on top of the ointment.

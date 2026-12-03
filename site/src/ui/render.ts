@@ -1,8 +1,9 @@
 import codeSources from "virtual:code-sources";
 import { sources as fontSources } from "../fonts/manifest.json";
 import { citesRelayedSource, citesUncheckedSource, numberSources } from "../content/numbering";
-import { KINDS, parseSourceRef, type Block, type Content, type Lang, type Section, type Source } from "../content/types";
-import { KIND_LABEL, SOURCE_GROUPS, UI, pageLabel } from "../i18n";
+import { parseCues } from "../content/beats";
+import { KINDS, parseSourceRef, type Beat, type Block, type Content, type Lang, type Section, type Source, type Stat } from "../content/types";
+import { KIND_LABEL, SOURCE_GROUPS, UI, beatCount, pageLabel } from "../i18n";
 
 type Child = Node | string | null | undefined | false;
 
@@ -62,6 +63,7 @@ function meta(block: Block, content: Content, lang: Lang): HTMLElement {
     "div",
     { class: "block-meta" },
     badge(block.kind, lang),
+    block.external && h("span", { class: "badge badge-external" }, UI.external[lang]),
     citesRelayedSource(content, block.sources) && h("span", { class: "badge badge-relayed" }, UI.relayed[lang]),
     citesUncheckedSource(content, block.sources) && h("span", { class: "badge badge-relayed" }, UI.unchecked[lang]),
   );
@@ -94,29 +96,98 @@ function renderBlock(block: Block, content: Content, numbers: Map<string, number
   );
 }
 
-function renderSection(section: Section, content: Content, numbers: Map<string, number>, lang: Lang, base: string): HTMLElement {
-  const el = h(
-    "section",
-    { class: "chapter", id: section.id, "aria-labelledby": `h-${section.id}`, "data-order": String(section.order) },
-    h("p", { class: "chapter-no", "aria-hidden": "true" }, String(section.order).padStart(2, "0")),
-    h("h2", { id: `h-${section.id}` }, section.title[lang]),
+/** A caption with the words that name something in the scene marked, for the 3D layer to tie together. */
+function renderCaption(text: string): Child[] {
+  return parseCues(text).map((span) => (span.cue ? h("span", { class: "cue", "data-cue": span.cue }, span.text) : span.text));
+}
+
+function renderStat(stat: Stat, lang: Lang): HTMLElement {
+  return h(
+    "p",
+    { class: "beat-stat" },
+    h("data", { class: "stat-value", value: String(stat.value) }, String(stat.value)),
+    " ",
+    h("span", { class: "stat-unit" }, stat.unit),
+    " ",
+    h("span", { class: "stat-label" }, stat.label[lang]),
+    " ",
+    badge(stat.kind, lang),
   );
-  let grid: HTMLElement | null = null;
-  for (const block of section.blocks) {
-    const node = renderBlock(block, content, numbers, lang, base);
-    if (block.role === "needle-type") {
-      if (!grid) {
-        grid = h("div", { class: "needle-types", role: "list" });
-        el.append(grid);
-      }
-      node.setAttribute("role", "listitem");
-      grid.append(node);
-    } else {
-      grid = null;
-      el.append(node);
+}
+
+interface Ctx {
+  content: Content;
+  numbers: Map<string, number>;
+  lang: Lang;
+  base: string;
+}
+
+/**
+ * One beat: the caption says what to look at in the scene, the blocks under it explain it, and the
+ * details hold what a reader can open. The 3D layer reads the data attributes to play the beat.
+ */
+function renderBeat(beat: Beat, index: number, total: number, blocks: Map<string, Block>, ctx: Ctx): HTMLElement {
+  const render = (id: string) => renderBlock(blocks.get(id)!, ctx.content, ctx.numbers, ctx.lang, ctx.base);
+  const attrs: Record<string, string> = { class: "beat", id: `beat-${beat.id}`, "data-beat": beat.id };
+  if (beat.frames) attrs["data-frames"] = beat.frames.join(" ");
+  if (beat.labels?.length) attrs["data-labels"] = beat.labels.join(" ");
+  const body = beat.blocks ?? [];
+  const more = beat.more ?? [];
+  return h(
+    "div",
+    attrs,
+    h("p", { class: "beat-meta" }, badge(beat.kind, ctx.lang), h("span", { class: "beat-count" }, beatCount(index, total))),
+    h("p", { class: "beat-caption" }, ...renderCaption(beat.caption[ctx.lang])),
+    beat.stat && renderStat(beat.stat, ctx.lang),
+    body.length > 0 && h("div", { class: "beat-body" }, ...body.map(render)),
+    // Open on the static page, which reads as a document; the 3D layer closes them to keep its captions short.
+    more.length > 0 && h("details", { class: "beat-more", open: "" }, h("summary", {}, UI.more[ctx.lang]), ...more.map(render)),
+  );
+}
+
+function renderSection(section: Section, content: Content, numbers: Map<string, number>, lang: Lang, base: string): HTMLElement {
+  const ctx: Ctx = { content, numbers, lang, base };
+  const blocks = new Map(section.blocks.map((b) => [b.id, b]));
+  const beats = h("div", { class: "beats" });
+  // The four needle types stay one list, as on the page before beats.
+  let list: HTMLElement | null = null;
+  section.beats.forEach((beat, i) => {
+    const node = renderBeat(beat, i, section.beats.length, blocks, ctx);
+    const isType = (beat.blocks ?? []).some((id) => blocks.get(id)?.role === "needle-type");
+    if (!isType) {
+      list = null;
+      beats.append(node);
+      return;
     }
-  }
-  return el;
+    if (!list) {
+      list = h("div", { class: "needle-types", role: "list" });
+      beats.append(list);
+    }
+    node.setAttribute("role", "listitem");
+    list.append(node);
+  });
+  return h(
+    "section",
+    {
+      class: "chapter",
+      id: section.id,
+      "aria-labelledby": `h-${section.id}`,
+      "data-order": String(section.order),
+      style: `--beats: ${section.beats.length}`,
+    },
+    h(
+      "div",
+      { class: "chapter-frame" },
+      h(
+        "header",
+        { class: "chapter-head" },
+        h("p", { class: "chapter-no", "aria-hidden": "true" }, String(section.order).padStart(2, "0")),
+        h("h2", { id: `h-${section.id}` }, section.title[lang]),
+      ),
+      beats,
+    ),
+    ...section.blocks.filter((b) => b.role === "figure").map((b) => renderBlock(b, content, numbers, lang, base)),
+  );
 }
 
 function citeText(source: Source, lang: Lang): string {
@@ -203,6 +274,7 @@ export function renderPage(content: Content, lang: Lang, base: string): Page {
       h("button", { type: "button", class: "lang-switch", "aria-label": UI.switchLabel[lang], lang: lang === "zh" ? "en" : "zh-CN" }, UI.switchTo[lang]),
     ),
     renderLegend(lang),
+    h("p", { class: "scroll-hint", "aria-hidden": "true" }, UI.scrollHint[lang]),
   );
   const main = h("main", { id: "content", tabindex: "-1" }, ...content.sections.map((s) => renderSection(s, content, numbers, lang, base)));
   return { header, nav: renderNav(content, lang), main, footer: renderSources(content, numbers, lang) };

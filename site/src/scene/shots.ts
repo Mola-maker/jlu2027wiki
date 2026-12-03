@@ -20,11 +20,37 @@ export interface ShotKey {
   hold?: boolean;
 }
 
+/**
+ * Light moves, keyed like the camera. Directions are azimuth and elevation in degrees round the
+ * camera's target, measured like the camera's; the third number scales the light's intensity. A
+ * key leaves out what does not change, and keeps what the key before it set.
+ */
+export interface LightKey {
+  frame: number;
+  key?: [number, number, number];
+  rim?: [number, number, number];
+  /** Scales the sky fill. */
+  fill?: number;
+  /** 0 opens the key to its full cone; 1 narrows it to a spot on the target. */
+  focus?: number;
+}
+
+export interface LightPose {
+  key: [number, number, number];
+  rim: [number, number, number];
+  fill: number;
+  focus: number;
+}
+
+/** The lights as look.ts places them, written as a pose: warm key front-left above, cool rim behind right. */
+export const DEFAULT_LIGHTS: LightPose = { key: [-56, 50, 1], rim: [148, 19, 1], fill: 1, focus: 0 };
+
 export interface ShotFile {
   about: string;
   /** Frame size the lens is measured on, mm; the frame is square. */
   sensor: number;
   clips: Record<string, ShotKey[]>;
+  lights?: Record<string, LightKey[]>;
 }
 
 export interface CameraPose {
@@ -34,8 +60,6 @@ export interface CameraPose {
   distance: number;
   lens: number;
 }
-
-const CHANNELS = 7;
 
 function channels(key: ShotKey): number[] {
   // Distance moves on a log scale, so a dolly from 20 mm to 5 mm feels even rather than rushing.
@@ -68,8 +92,8 @@ function tangents(frames: number[], values: number[], holds: boolean[]): number[
 }
 
 /** The runs of keys between cuts; the camera travels within a run and jumps between runs. */
-function runs(keys: ShotKey[]): ShotKey[][] {
-  const out: ShotKey[][] = [];
+function runs<T extends { cut?: boolean }>(keys: T[]): T[][] {
+  const out: T[][] = [];
   for (const key of keys) {
     if (out.length === 0 || key.cut) out.push([]);
     out.at(-1)!.push(key);
@@ -77,14 +101,21 @@ function runs(keys: ShotKey[]): ShotKey[][] {
   return out;
 }
 
-/** The camera at `frame` of a clip. Before the first key and after the last it holds still. */
-export function sampleShot(keys: ShotKey[], frame: number): CameraPose {
-  if (keys.length === 0) throw new Error("sampleShot: no keys");
+interface CurveKey {
+  frame: number;
+  values: number[];
+  hold?: boolean;
+  cut?: boolean;
+}
+
+/** The value of keyed channels at `frame`. Before the first key and after the last they hold still. */
+function sampleCurve(keys: CurveKey[], frame: number): number[] {
+  if (keys.length === 0) throw new Error("sampleCurve: no keys");
   const sorted = [...keys].sort((a, b) => a.frame - b.frame);
   let run = runs(sorted)[0]!;
   for (const candidate of runs(sorted)) if (frame >= candidate[0]!.frame) run = candidate;
-  if (run.length === 1 || frame <= run[0]!.frame) return pose(channels(run[0]!));
-  if (frame >= run.at(-1)!.frame) return pose(channels(run.at(-1)!));
+  if (run.length === 1 || frame <= run[0]!.frame) return run[0]!.values;
+  if (frame >= run.at(-1)!.frame) return run.at(-1)!.values;
   let i = 0;
   while (frame > run[i + 1]!.frame) i++;
   const frames = run.map((k) => k.frame);
@@ -95,13 +126,30 @@ export function sampleShot(keys: ShotKey[], frame: number): CameraPose {
   const h10 = u ** 3 - 2 * u ** 2 + u;
   const h01 = -2 * u ** 3 + 3 * u ** 2;
   const h11 = u ** 3 - u ** 2;
-  const values: number[] = [];
-  for (let c = 0; c < CHANNELS; c++) {
-    const series = run.map((k) => channels(k)[c]!);
+  return run[0]!.values.map((_, c) => {
+    const series = run.map((k) => k.values[c]!);
     const m = tangents(frames, series, holds);
-    values.push(h00 * series[i]! + h10 * h * m[i]! + h01 * series[i + 1]! + h11 * h * m[i + 1]!);
-  }
-  return pose(values);
+    return h00 * series[i]! + h10 * h * m[i]! + h01 * series[i + 1]! + h11 * h * m[i + 1]!;
+  });
+}
+
+/** The camera at `frame` of a clip. Before the first key and after the last it holds still. */
+export function sampleShot(keys: ShotKey[], frame: number): CameraPose {
+  return pose(sampleCurve(keys.map((key) => ({ frame: key.frame, values: channels(key), hold: key.hold, cut: key.cut })), frame));
+}
+
+/** The lights at `frame` of a clip; a clip without light keys keeps the default lights. */
+export function sampleLights(keys: LightKey[] | undefined, frame: number): LightPose {
+  if (!keys || keys.length === 0) return DEFAULT_LIGHTS;
+  let pose = DEFAULT_LIGHTS;
+  const filled = [...keys]
+    .sort((a, b) => a.frame - b.frame)
+    .map((key) => {
+      pose = { key: key.key ?? pose.key, rim: key.rim ?? pose.rim, fill: key.fill ?? pose.fill, focus: key.focus ?? pose.focus };
+      return { frame: key.frame, values: [...pose.key, ...pose.rim, pose.fill, pose.focus] };
+    });
+  const [ka, ke, kg, ra, re, rg, fill, focus] = sampleCurve(filled, frame) as [number, number, number, number, number, number, number, number];
+  return { key: [ka, ke, kg], rim: [ra, re, rg], fill, focus };
 }
 
 /** Where the camera stands for `p`, in model coordinates. */
@@ -120,6 +168,19 @@ export function lensFov(lens: number, sensor: number): number {
 /** Checks the shot file's shape; throws with the clip and key at fault, so a typo fails the build's tests. */
 export function parseShots(raw: unknown): ShotFile {
   const file = raw as ShotFile;
+  for (const [clip, keys] of Object.entries(file?.lights ?? {})) {
+    if (!Array.isArray(keys) || keys.length === 0) throw new Error(`story_shots.json: lights of ${clip} have no keys`);
+    keys.forEach((key, i) => {
+      const where = `story_shots.json: lights of ${clip} key ${i}`;
+      const triples = [key.key, key.rim].filter((t) => t !== undefined);
+      if (!triples.every((t) => Array.isArray(t) && t.length === 3 && t.every(Number.isFinite))) {
+        throw new Error(`${where}: key and rim need three numbers`);
+      }
+      if (![key.frame, key.fill ?? 0, key.focus ?? 0].every(Number.isFinite)) throw new Error(`${where}: every value must be a finite number`);
+      if (key.focus !== undefined && (key.focus < 0 || key.focus > 1)) throw new Error(`${where}: focus must lie between 0 and 1`);
+      if (i > 0 && key.frame <= keys[i - 1]!.frame) throw new Error(`${where}: frames must rise`);
+    });
+  }
   if (typeof file?.sensor !== "number" || file.sensor <= 0) throw new Error("story_shots.json: sensor must be a positive number");
   for (const [clip, keys] of Object.entries(file.clips ?? {})) {
     if (!Array.isArray(keys) || keys.length === 0) throw new Error(`story_shots.json: ${clip} has no keys`);

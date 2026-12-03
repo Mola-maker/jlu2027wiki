@@ -26,8 +26,11 @@ test("draws the storyboard and hands section 5 to the bench, which presses and r
   await expect(summary).not.toHaveText(before ?? "", { timeout: 120_000 });
   await expect(press).toBeEnabled({ timeout: 120_000 });
 
-  // The panel is taller than the screen; the bench must stay on until the next section starts.
-  await page.evaluate(() => window.scrollBy({ top: 1200, behavior: "instant" }));
+  // The panel is taller than the screen; the bench must stay on until the next section reaches the middle of the window.
+  await page.locator("section#engineering").evaluate((el) => {
+    const bottom = el.getBoundingClientRect().bottom + window.scrollY;
+    window.scrollTo({ top: bottom - window.innerHeight / 2 - 40, behavior: "instant" });
+  });
   await expect(page.locator("html")).toHaveClass(/\bl1-bench\b/);
   expect(errors).toEqual([]);
 });
@@ -36,4 +39,21 @@ test("holds a storyboard shot for review with ?shot=", async ({ page }) => {
   await page.goto("./?lang=en&3d=on&shot=s3:0.5&chrome=off");
   await expect(page.locator("html")).toHaveClass(/\bl1-clean\b/);
   await expect(page.locator(".stage-label:not([hidden])").first()).toBeVisible({ timeout: 60_000 });
+});
+
+test("plays a beat where the reader stops and ties its marked words to the scene", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("./?lang=zh&3d=on");
+  await expect(page.locator("html")).toHaveClass(/\bl1\b/);
+  // Section 1's second beat, where its move has finished: the title, one beat, then most of the next.
+  await page.locator("section#problem").evaluate((el) => {
+    window.scrollTo({ top: (el as HTMLElement).offsetTop + (0.7 + 1 + 0.875) * window.innerHeight, behavior: "instant" });
+  });
+  const beat = page.locator("#beat-s1-ointment");
+  await expect(beat).toHaveClass(/\bis-active\b/, { timeout: 60_000 });
+  await expect(beat.locator(".beat-caption")).toBeVisible();
+  await expect(page.locator(".stage-label-cued:not([hidden])")).toHaveCount(1, { timeout: 60_000 });
+
+  await beat.locator(".cue").hover();
+  await expect(page.locator(".stage-label-hot")).toHaveCount(1);
 });

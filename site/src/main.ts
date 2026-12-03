@@ -46,12 +46,18 @@ function trackCurrentSection(nav: HTMLElement): void {
   document.querySelectorAll("section.chapter").forEach((section) => observer!.observe(section));
 }
 
-function currentSectionId(): string | null {
-  return document.querySelector<HTMLAnchorElement>(".progress a[aria-current]")?.dataset.section ?? null;
+/** The section in the middle of the window and how far into it the window is, to return there after a re-render. */
+function readingPlace(): { id: string; offset: number } | null {
+  const middle = window.innerHeight / 2;
+  for (const section of document.querySelectorAll<HTMLElement>("section.chapter")) {
+    const rect = section.getBoundingClientRect();
+    if (rect.top <= middle && rect.bottom > middle) return { id: section.id, offset: -rect.top };
+  }
+  return null;
 }
 
 function render(lang: Lang): void {
-  const keep = currentSectionId();
+  const keep = readingPlace();
   document.documentElement.lang = HTML_LANG[lang];
   document.title = UI.siteTitle[lang];
   skip.textContent = UI.skip[lang];
@@ -60,8 +66,9 @@ function render(lang: Lang): void {
   root.replaceChildren(page.header, page.nav, page.main, page.footer);
   page.header.querySelector("button.lang-switch")!.addEventListener("click", () => switchLang(lang === "zh" ? "en" : "zh"));
   trackCurrentSection(page.nav);
-  if (keep) document.getElementById(keep)?.scrollIntoView({ block: "start", behavior: "instant" });
   enhancer.update(lang);
+  const section = keep && document.getElementById(keep.id);
+  if (section) window.scrollTo({ top: section.getBoundingClientRect().top + window.scrollY + keep.offset, behavior: "instant" });
 }
 
 function switchLang(lang: Lang): void {

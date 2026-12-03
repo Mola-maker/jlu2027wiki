@@ -8,8 +8,14 @@ blocks:
   - id: s2-definition
     kind: background
     sources: [intro2027#p2]
-    zh: 微针是尺寸以微米计的针状结构，1 毫米等于 1000 微米。常见的微针贴片由一片背衬和一组排在背衬上的短针组成。背衬传递按压力，针尖把力集中在很小的接触面上，使针体能够跨过角质层。
-    en: Microneedles are needle-shaped structures measured in micrometres; one millimetre is 1000 micrometres. A typical microneedle patch has a backing with an array of short needles on it. The backing transmits the pressing force, and each tip concentrates that force onto a very small contact area, so the needle can cross the stratum corneum.
+    zh: 微针是尺寸以微米计的针状结构，1 毫米等于 1000 微米。常见的微针贴片由一片背衬和一组排在背衬上的短针组成。
+    en: Microneedles are needle-shaped structures measured in micrometres; one millimetre is 1000 micrometres. A typical microneedle patch has a backing with an array of short needles on it.
+
+  - id: s2-force
+    kind: background
+    sources: [intro2027#p2]
+    zh: 背衬传递按压力，针尖把力集中在很小的接触面上，使针体能够跨过角质层。
+    en: The backing transmits the pressing force, and each tip concentrates that force onto a very small contact area, so the needle can cross the stratum corneum.
 
   - id: s2-uses
     kind: background
@@ -24,3 +30,37 @@ blocks:
     sources: [stills2026]
     zh: 示意，未按比例。一片微针贴片：背衬和排在上面的短针。
     en: Illustrative, not to scale. A microneedle patch with its backing and the array of short needles on it.
+
+beats:
+  - id: s2-patch
+    kind: background
+    frames: [0, 16]
+    blocks: [s2-definition]
+    stat: { kind: background, value: 1000, unit: µm, label: { zh: 等于 1 毫米, en: make one millimetre } }
+    caption:
+      zh: 这是一片微针贴片：一片背衬，下面排着一组短针。
+      en: This is a microneedle patch, a backing with an array of short needles underneath.
+
+  - id: s2-press
+    kind: background
+    frames: [16, 60]
+    blocks: [s2-force]
+    caption:
+      zh: 按下去：背衬把按压力传给每根针，针尖把力集中在很小的面积上。
+      en: Press it down. The backing passes the pressing force to every needle, and each tip concentrates it onto a very small area.
+
+  - id: s2-cross
+    kind: background
+    frames: [60, 100]
+    labels: [backing, needle@66, sc@70]
+    caption:
+      zh: 切开来看：针尖跨过[角质层](sc)，在下面开出很小的通路。
+      en: Cut it open. The tips cross the [stratum corneum](sc) and open tiny paths beneath it.
+
+  - id: s2-uses-beat
+    kind: background
+    frames: [100, 126]
+    blocks: [s2-uses]
+    caption:
+      zh: 同一种外形可以做三件事：递送、采样、传感，各有各的成功标准。
+      en: The same shape can do three jobs, delivery, sampling and sensing, and each is judged in its own way.

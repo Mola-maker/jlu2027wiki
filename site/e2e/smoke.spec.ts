@@ -48,6 +48,19 @@ test("labels every block and links every citation to a listed source", async ({ 
   }
 });
 
+test("tells every section in beats whose captions read as plain text", async ({ page }) => {
+  await page.goto("./?3d=off");
+  for (const id of SECTIONS) {
+    expect(await page.locator(`section#${id} .beat`).count()).toBeGreaterThan(0);
+  }
+  for (const caption of await page.locator(".beat-caption").allTextContents()) {
+    expect(caption).not.toMatch(/\]\(/);
+  }
+  await expect(page.locator(".beat-caption .cue").first()).toBeVisible();
+  // The static page reads as a document, so the details are open.
+  await expect(page.locator("details.beat-more:not([open])")).toHaveCount(0);
+});
+
 test("lists exactly four needle types", async ({ page }) => {
   await page.goto("./");
   await expect(page.locator("#principle .needle-types > [role=listitem]")).toHaveCount(4);

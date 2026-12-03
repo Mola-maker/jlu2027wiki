@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citesRelayedSource, citesUncheckedSource, numberSources } from "./numbering";
+import { blocksInReadingOrder, citesRelayedSource, citesUncheckedSource, numberSources } from "./numbering";
 import type { Content } from "./types";
 
 const content: Content = {
@@ -13,6 +13,7 @@ const content: Content = {
         { id: "b1", kind: "research", sources: ["paper"], zh: "一", en: "one" },
         { id: "b2", kind: "background", sources: ["intro#p3", "paper"], zh: "二", en: "two" },
       ],
+      beats: [{ id: "t1", kind: "research", caption: { zh: "看", en: "Look" }, blocks: ["b1", "b2"] }],
     },
   ],
   sources: [
@@ -28,6 +29,19 @@ describe("numberSources", () => {
       ["paper", 1],
       ["intro", 2],
     ]);
+  });
+});
+
+describe("blocksInReadingOrder", () => {
+  it("follows the beats, puts details after the body and untold blocks last", () => {
+    const section = {
+      ...content.sections[0]!,
+      blocks: [...content.sections[0]!.blocks, { id: "fig", kind: "demo" as const, role: "figure" as const, zh: "图", en: "fig" }],
+      beats: [
+        { id: "t1", kind: "demo" as const, caption: { zh: "看", en: "Look" }, blocks: ["b2"], more: ["b1"] },
+      ],
+    };
+    expect(blocksInReadingOrder(section).map((b) => b.id)).toEqual(["b2", "b1", "fig"]);
   });
 });
 

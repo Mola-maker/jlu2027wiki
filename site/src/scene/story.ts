@@ -21,6 +21,7 @@ import {
 } from "three";
 import shotFile from "../../../shared/story_shots.json";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { LabelSpec } from "../content/beats";
 import type { Lang } from "../content/types";
 import { mm, value } from "../physics/params";
 import { plaqueHeight } from "../physics/surface";
@@ -29,15 +30,16 @@ import type { Region } from "./fit";
 import type { Tier } from "./governor";
 import { Rig, STORY_ROLES, createFloor, disposeTree, lookMaterial, type Role } from "./look";
 import { spreadLabels } from "./labels";
-import { cameraPosition, lensFov, parseShots, sampleShot } from "./shots";
+import { cameraPosition, lensFov, parseShots, sampleLights, sampleShot } from "./shots";
 import type { View } from "./stage";
 import { STAGE } from "./strings";
+import { StoryEffects, effectAnchors } from "./effects";
 import { addFinish, fitNeedleAxis, type NeedleFinishes } from "./finish";
-import { addTissue, setSkinDepth, type TissueTextures } from "./tissue";
+import { addTissue, setSkinDepth, type TissueLayer, type TissueTextures } from "./tissue";
 
 const SHOTS = parseShots(shotFile);
 const UP: Vec3 = [0, 1, 0];
-/** Where section 3's lineup stands, in three's frame; the lights move there for that clip. */
+/** Where section 3's lineup stands, in three's frame; it has a table of its own. */
 const LINEUP_CENTRE = new Vector3(40, 0, 0);
 
 interface StoryExtras {
@@ -53,8 +55,7 @@ interface Label {
   node: Object3D;
   key: keyof typeof STAGE.labels;
   clip: string;
-  from: number;
-  to: number;
+  accent: boolean;
   element: HTMLElement;
   /** Measured once per language, the first time the label shows. */
   size: { width: number; height: number } | null;
@@ -66,6 +67,9 @@ function fromBlender(x: number, y: number, z: number): Vector3 {
 }
 
 /** Needles on the draped backing of section 4, moved with the sheet each frame. */
+/** How far below the flexible sheet, in mm, its needles' bases sit. */
+const SHEET_UNDERSIDE = 0.015;
+
 class FlexNeedles {
   private readonly basis: Float32Array;
   private readonly deltas: Float32Array[];
@@ -102,6 +106,9 @@ class FlexNeedles {
       mesh.frustumCulled = false;
       sheet.add(mesh);
     }
+    // Film and needles are both see-through and share the sheet's origin, so depth sorting cannot
+    // order them: without this the needles hanging under the film are drawn over it.
+    sheet.renderOrder = 1;
   }
 
   /** Sets the drape for `frame` of the section 4 clip and moves the needles with it. */
@@ -126,10 +133,12 @@ class FlexNeedles {
     let accent = 0;
     for (const [s, t] of this.needleGrid) {
       const { position, normal } = sampleSheet(this.points, this.n, s, t, UP);
+      // The sheet has no thickness: a needle level with it would show its flat base through it as a disc.
+      const base = position.map((p, c) => p - normal[c]! * SHEET_UNDERSIDE) as Vec3;
       axis.set(...normal);
       rotation.setFromUnitVectors(new Vector3(0, 1, 0), axis);
-      matrix.compose(new Vector3(...position), rotation, scale);
-      const tip = position.map((p, c) => p - normal[c]! * this.length) as Vec3;
+      matrix.compose(new Vector3(...base), rotation, scale);
+      const tip = base.map((p, c) => p - normal[c]! * this.length) as Vec3;
       const skin = plaqueHeight(Math.hypot(tip[0], tip[2]), this.plaque.height, this.plaque.radius);
       if (tip[1] > skin) this.accent.setMatrixAt(accent++, matrix);
       else this.plain.setMatrixAt(plain++, matrix);
@@ -143,7 +152,11 @@ class FlexNeedles {
 
 const S3_NEEDLES = new Set(["s3_solid", "s3_coated", "s3_coating", "s3_dissolving", "s3_hollow"]);
 
-/** The scroll storyboard: one clip per section, scrubbed by the controller. */
+/**
+ * The scroll storyboard: one clip per section, played to the frame the controller asks for. Frames
+ * past the end of a clip's animation hold its last pose while the camera and lights keep moving,
+ * so a section can have more beats than its animation.
+ */
 export class StoryView implements View {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(40, 1, 0.05, 300);
@@ -160,11 +173,17 @@ export class StoryView implements View {
   private readonly floors: Mesh[];
   private readonly fps: number;
   private readonly flex: FlexNeedles | null;
+  private readonly effects: StoryEffects;
+  private readonly frames: number;
   private action: AnimationAction | null = null;
   private fov = 40;
-  private readonly frames: number;
-  private wanted = { clip: "s1", progress: 0 };
-  private applied = { clip: "", progress: -1 };
+  private readonly target = new Vector3();
+  private wanted = { clip: "s1", frame: 0 };
+  private applied = { clip: "", frame: -1 };
+  /** The labels the beat on screen shows, and the ones its caption names. */
+  private shown: LabelSpec[] = [];
+  private cued = new Set<string>();
+  private hot: string | null = null;
 
   static async load(
     url: string,
@@ -203,6 +222,8 @@ export class StoryView implements View {
     };
     const accent = dressed("accent");
     const wire = new MeshBasicMaterial({ color: 0x9fc1f2, wireframe: true, transparent: true, opacity: 0.7 });
+    // The ideas' small shapes are a few pixels across, too small to read as wireframe.
+    const haze = new MeshBasicMaterial({ color: 0x9fc1f2, transparent: true, opacity: 0.8 });
     const plaque = { height: mm(value("plaque.height_um")), radius: mm(value("plaque.radius_um")) };
     const plaqueSkin = (x: number, y: number) => plaqueHeight(Math.hypot(x, y), plaque.height, plaque.radius);
     // Section 3's lineup stands on flat skin without a plaque.
@@ -224,7 +245,7 @@ export class StoryView implements View {
       if (mesh.name.startsWith("tpl_")) fitNeedleAxis(mesh.geometry, mesh.name.endsWith("_half"));
       if (S3_NEEDLES.has(mesh.name)) fitNeedleAxis(mesh.geometry, true);
       if (mesh.name.startsWith("idea_")) {
-        mesh.material = wire;
+        mesh.material = mesh.name === "idea_sensing" ? wire : haze;
         mesh.castShadow = false;
         return;
       }
@@ -232,13 +253,36 @@ export class StoryView implements View {
       if (!role) return;
       mesh.material = mesh.name.startsWith("s3_") && role === "skinSurface" ? flatSkin : dressed(role);
     });
-    addTissue(dressed("skinSurface"), tissue, "surface", { x: 0, y: 0, radius: plaque.radius });
+    const spot = { x: 0, y: 0, radius: plaque.radius };
+    addTissue(dressed("skinSurface"), tissue, "surface", spot);
     addTissue(dressed("viableEpidermis"), tissue, "viableEpidermis");
     addTissue(dressed("dermis"), tissue, "dermis");
+    // Section 6 looks through the front half of the skin, and through the backing, at what the ideas put inside them.
+    const seeThrough = (role: Role, layer?: TissueLayer) => {
+      const material = lookMaterial(role);
+      if (layer) addTissue(material, tissue, layer, layer === "surface" ? spot : undefined);
+      Object.assign(material, { transparent: true, depthWrite: false });
+      return material;
+    };
+    const xray = (
+      [
+        ["skin_front_stratum_corneum", "skinSurface", "surface"],
+        ["skin_front_viable_epidermis", "viableEpidermis", "viableEpidermis"],
+        ["skin_front_dermis", "dermis", "dermis"],
+        ["patch_full", "backing", undefined],
+      ] as const
+    ).map(([name, role, layer]) => {
+      const mesh = root.getObjectByName(name) as Mesh | undefined;
+      if (!mesh) throw new Error(`story.glb has no ${name}`);
+      return { mesh, solid: mesh.material as Material, clear: seeThrough(role, layer) };
+    });
     addFinish(dressed("polymer"), finishes, "polymer");
     addFinish(dressed("polymerSection"), finishes, "polymer");
     addFinish(dressed("steelSection"), finishes, "steel");
     addFinish(dressed("coating"), finishes, "coating");
+    // Seen from above against the skin, the flexible backing needs more body than the bench's clear
+    // film: at half opacity its wrinkles hardly shade.
+    dressed("film").opacity = 0.88;
     // One table per set, shown with its own shots, so the far one never glows in a wide shot.
     this.floors = [new Vector2(0, 0), new Vector2(LINEUP_CENTRE.x, LINEUP_CENTRE.z)].map((centre) => {
       const floor = createFloor([centre]);
@@ -248,15 +292,17 @@ export class StoryView implements View {
     });
     for (const template of templates.values()) template.visible = false;
 
+    const addLabel = (node: Object3D, key: string, clip: string, accent: boolean) => {
+      const element = document.createElement("span");
+      element.className = accent ? "stage-label stage-label-accent" : "stage-label";
+      element.hidden = true;
+      overlay.append(element);
+      this.labels.push({ node, key: key as keyof typeof STAGE.labels, clip, accent, element, size: null });
+    };
     for (const object of root.children) {
       const data = object.userData as Record<string, unknown>;
       if (typeof data.label === "string") {
-        const key = data.label as keyof typeof STAGE.labels;
-        const element = document.createElement("span");
-        element.className = data.accent ? "stage-label stage-label-accent" : "stage-label";
-        element.hidden = true;
-        overlay.append(element);
-        this.labels.push({ node: object, key, clip: String(data.clip), from: Number(data.from), to: Number(data.to), element, size: null });
+        addLabel(object, data.label, String(data.clip), Boolean(data.accent));
         continue;
       }
       if (object.name.startsWith("tpl_") || (object as PerspectiveCamera).isCamera) continue;
@@ -265,7 +311,14 @@ export class StoryView implements View {
         this.instanceNeedles(object, JSON.parse(data.needles) as NeedleEntry[], templates, accent);
       }
     }
+    for (const anchor of effectAnchors()) {
+      const node = new Object3D();
+      node.position.set(...anchor.position);
+      root.add(node);
+      addLabel(node, anchor.key, anchor.clip, Boolean(anchor.accent));
+    }
     this.setLang(lang);
+    this.effects = new StoryEffects({ root, finishes, drug: dressed("drug"), idea: wire, xray });
 
     const sheet = root.getObjectByName("patch_flex") as Mesh | undefined;
     const template = templates.get("tpl_full");
@@ -285,9 +338,29 @@ export class StoryView implements View {
     return [...this.actions.keys()];
   }
 
-  /** Asks for `clip` at `progress` (0 to 1); the next update draws it. */
-  setShot(clip: string, progress: number): void {
-    this.wanted = { clip, progress: Math.min(1, Math.max(0, progress)) };
+  /** Asks for `frame` of `clip`; the next update draws it. */
+  setShot(clip: string, frame: number): void {
+    this.wanted = { clip, frame: Math.max(0, frame) };
+  }
+
+  /** The last frame of a clip's animation; later frames hold its last pose. */
+  get animationFrames(): number {
+    return this.frames;
+  }
+
+  /**
+   * Shows the labels a beat lists and marks the ones its caption names; `hot` is a label the reader
+   * is pointing at in the caption.
+   */
+  setLabels(shown: LabelSpec[], cued: string[], hot: string | null = null): void {
+    this.shown = shown;
+    this.cued = new Set(cued);
+    this.hot = hot;
+  }
+
+  /** Whether the label `key` marks a problem, so the caption can underline its word in the same colour. */
+  isAccent(key: string): boolean {
+    return this.labels.some((label) => label.key === key && label.accent);
   }
 
   setLang(lang: Lang): void {
@@ -306,29 +379,33 @@ export class StoryView implements View {
   }
 
   update(): boolean {
-    const { clip, progress } = this.wanted;
-    if (clip === this.applied.clip && Math.abs(progress - this.applied.progress) < 1e-5) return false;
+    const { clip, frame } = this.wanted;
+    if (clip === this.applied.clip && Math.abs(frame - this.applied.frame) < 1e-4) return false;
     const action = this.actions.get(clip);
     if (!action) return false;
+    // Before a switch too: stopping a clip writes back the values from before it first played, and
+    // the effects' undo must not overwrite them with the old clip's pose.
+    this.effects.restore();
     if (action !== this.action) {
       this.action?.stop();
       action.reset().play();
       action.paused = true;
       this.action = action;
       const lineup = clip === "s3";
-      this.rig.aim(lineup ? LINEUP_CENTRE : new Vector3());
       this.floors.forEach((floor, i) => (floor.visible = (i === 1) === lineup));
     }
     const duration = action.getClip().duration;
-    action.time = Math.min(duration - 1e-4, progress * duration);
+    action.time = Math.min(duration - 1e-4, frame / this.fps);
     this.mixer.update(0);
     for (const object of this.animated) {
       object.visible = object.scale.x >= 0.5;
       if (object.visible) object.scale.setScalar(1);
     }
     if (clip === "s4") this.flex?.update(action.time * this.fps);
-    this.placeCamera(clip, progress * this.frames);
-    this.applied = { clip, progress };
+    this.effects.update(clip, frame);
+    this.placeCamera(clip, frame);
+    this.rig.setLook(sampleLights(SHOTS.lights?.[clip], frame), this.target);
+    this.applied = { clip, frame };
     return true;
   }
 
@@ -339,7 +416,7 @@ export class StoryView implements View {
 
   onHide(): void {
     for (const label of this.labels) label.element.hidden = true;
-    this.applied = { clip: "", progress: -1 };
+    this.applied = { clip: "", frame: -1 };
   }
 
   private placeCamera(clip: string, frame: number): void {
@@ -347,17 +424,21 @@ export class StoryView implements View {
     if (!keys) return;
     const pose = sampleShot(keys, frame);
     this.camera.position.copy(fromBlender(...cameraPosition(pose)));
-    this.camera.lookAt(fromBlender(...pose.target));
+    this.target.copy(fromBlender(...pose.target));
+    this.camera.lookAt(this.target);
     this.fov = lensFov(pose.lens, SHOTS.sensor);
   }
 
   afterRender(width: number, height: number): void {
-    const frame = (this.action?.time ?? 0) * this.fps;
+    const frame = this.applied.frame;
+    const wanted = new Map(this.shown.map((spec) => [spec.key, spec.from ?? -Infinity]));
     const point = new Vector3();
     const shown: { label: Label; x: number; y: number }[] = [];
     for (const label of this.labels) {
       let inside = false;
-      if (label.clip === this.applied.clip && frame >= label.from && frame <= label.to) {
+      label.element.classList.toggle("stage-label-cued", this.cued.has(label.key));
+      label.element.classList.toggle("stage-label-hot", this.hot === label.key);
+      if (label.clip === this.applied.clip && wanted.has(label.key) && frame >= wanted.get(label.key)!) {
         label.node.getWorldPosition(point).project(this.camera);
         const x = ((point.x + 1) / 2) * width;
         const y = ((1 - point.y) / 2) * height;
@@ -373,9 +454,12 @@ export class StoryView implements View {
       return { x, y, ...label.size };
     });
     const centres = spreadLabels(boxes);
+    const right = this.regionFor(width, height).right;
     shown.forEach(({ label, x, y }, i) => {
       const lead = centres[i]! - y;
       label.element.style.transform = `translate(${x.toFixed(1)}px, ${centres[i]!.toFixed(1)}px)`;
+      // A label that would run past the region's right edge, under the section nav, opens to the left of its anchor.
+      label.element.classList.toggle("stage-label-flip", x + boxes[i]!.width > right);
       label.element.classList.toggle("stage-label-led", lead > 0.5);
       label.element.style.setProperty("--lead", `${lead.toFixed(1)}px`);
     });

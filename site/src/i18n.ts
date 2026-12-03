@@ -25,7 +25,15 @@ export const UI = {
   sources: { zh: "来源", en: "Sources" },
   noCode: { zh: "本页运行时没有使用外部代码库。", en: "The page uses no external code libraries at run time." },
   doi: { zh: "DOI", en: "DOI" },
+  external: { zh: "外部项目结果", en: "External project result" },
+  more: { zh: "展开细节和来源", en: "Details and sources" },
+  scrollHint: { zh: "向下滚动，开始播放", en: "Scroll down to play" },
 } satisfies Record<string, Localized>;
+
+/** "2 / 5": where a beat sits in its section. */
+export function beatCount(index: number, total: number): string {
+  return `${index + 1} / ${total}`;
+}
 
 export const KIND_LABEL: Record<Kind, Localized> = {
   background: { zh: "背景知识", en: "Background" },

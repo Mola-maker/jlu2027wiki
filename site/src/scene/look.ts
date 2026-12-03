@@ -17,6 +17,7 @@ import {
   Vector3,
   type Material,
 } from "three";
+import type { LightPose } from "./shots";
 
 /**
  * The look shared by the storyboard and the bench: a specimen on a dark table, lit like a macro
@@ -43,6 +44,8 @@ export const PALETTE = {
   drug: new Color(0x8f6fd6),
   /** --accent in styles.css: only for what goes wrong. */
   accent: new Color(0xe8743b),
+  /** --cue in styles.css: what the marked words of a caption point at. */
+  cue: new Color(0xa9c8ff),
 };
 
 /** mm from the subject to the key; close enough that the light visibly falls off across a 10 mm block. */
@@ -70,6 +73,30 @@ export class Rig {
     this.key.shadow.normalBias = 0.012;
     scene.add(this.key, this.key.target, this.rim, this.rim.target, this.fill);
     this.aim(new Vector3());
+  }
+
+  /**
+   * Places the lights as `pose` says, round `target` in three's frame: the storyboard's light moves.
+   * The key keeps its brightness on the target as its cone narrows, so focus darkens only the
+   * surroundings, like a follow spot.
+   */
+  setLook(pose: LightPose, target: Vector3): void {
+    const place = (light: SpotLight | DirectionalLight, [azimuth, elevation]: readonly number[], distance: number) => {
+      const a = (azimuth! * Math.PI) / 180;
+      const e = (elevation! * Math.PI) / 180;
+      // The pose is measured like the camera, in model coordinates (z up, viewer at −y); three's y is up.
+      const direction = new Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+      light.target.position.copy(target);
+      light.position.copy(target).addScaledVector(direction, distance);
+      light.target.updateMatrixWorld();
+    };
+    place(this.key, pose.key, KEY_DISTANCE);
+    place(this.rim, pose.rim, RIM_DISTANCE);
+    this.key.intensity = LIGHT.key.intensity * KEY_DISTANCE ** 2 * pose.key[2];
+    this.rim.intensity = LIGHT.rim.intensity * pose.rim[2];
+    this.fill.intensity = LIGHT.fill.intensity * pose.fill;
+    this.key.angle = 0.5 + (0.13 - 0.5) * pose.focus;
+    this.key.penumbra = 0.7 - 0.15 * pose.focus;
   }
 
   aim(centre: Vector3): void {

@@ -37,3 +37,33 @@ blocks:
     sources: [stills2026]
     zh: 示意，未按比例。同一个曲面上，左边是刚性背衬，右边是柔性背衬。
     en: Illustrative, not to scale. On the same curved surface, a rigid backing on the left and a flexible backing on the right.
+
+# 第 5 节的画面是实操台，不播片段，所以这几拍没有 frames。
+beats:
+  - id: s5-tip-beat
+    kind: research
+    blocks: [s5-tip]
+    caption:
+      zh: 针尖管刺入，针身和针根管承载，两件事分开考察。
+      en: The tip governs insertion and the shaft and base carry the load, so assess the two separately.
+
+  - id: s5-backing-beat
+    kind: research
+    blocks: [s5-backing]
+    caption:
+      zh: 背衬决定相邻的针能不能一起贴住皮肤。
+      en: The backing decides whether neighbouring needles can sit against the skin together.
+
+  - id: s5-metrics-beat
+    kind: background
+    blocks: [s5-metrics]
+    caption:
+      zh: 比较不同设计，看三项指标。
+      en: Three measures help compare designs.
+
+  - id: s5-model-beat
+    kind: model
+    blocks: [s5-model]
+    caption:
+      zh: 下面的实操台用简化模型实时计算，结果只作演示。
+      en: The bench below computes simplified models in real time, and its results are only a demonstration.

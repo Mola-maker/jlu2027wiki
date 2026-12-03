@@ -5,7 +5,7 @@ import { canRunBench, chooseLayer, readCapabilities, type Layer } from "./scene/
 import type { L1 } from "./scene/l1";
 
 /**
- * Adds the 3D layers on top of the rendered L0 page. three.js and GSAP load only here, on demand,
+ * Adds the 3D layers on top of the rendered L0 page. three.js loads only here, on demand,
  * so L0 stays small. Call after every render of the page, for example after a language switch.
  */
 export class Enhancer {
@@ -41,7 +41,6 @@ export class Enhancer {
     if (this.layer() === "l1") {
       this.inline?.dispose();
       this.inline = null;
-      document.documentElement.classList.add("l1");
       if (this.l1) this.l1.bind(lang);
       else if (!this.starting) void this.startL1();
       return;
@@ -61,6 +60,8 @@ export class Enhancer {
         this.apply();
         return;
       }
+      // The page turns into scenes only now: while the 3D layer loads, the static page stays readable.
+      document.documentElement.classList.add("l1");
       this.l1 = l1;
       l1.bind(this.lang);
     } catch (error) {

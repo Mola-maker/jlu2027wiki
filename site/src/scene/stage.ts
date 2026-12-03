@@ -50,6 +50,8 @@ export class Stage {
   private lastRendered = false;
   private running = false;
   private debug: HTMLElement | null = null;
+  /** In development, `?tier=hold` keeps full quality however slow the frames, for reviewing shots in a software renderer. */
+  private readonly holdTier = import.meta.env.DEV && new URLSearchParams(window.location.search).get("tier") === "hold";
   private readonly resizeObserver: ResizeObserver;
   /** Called every animation frame before the view updates; the controller picks the view here. */
   onTick: (() => void) | null = null;
@@ -80,6 +82,8 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.setClearColor(0x000000, 0);
+    // The storyboard dissolves and fills needles with clipping planes on their own materials.
+    this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     const pmrem = new PMREMGenerator(this.renderer);
@@ -208,7 +212,7 @@ export class Stage {
     // Only consecutive rendered frames say anything about the frame rate.
     if (this.lastRendered) {
       const step = this.governor.sample(frameMs, now);
-      if (step) this.applyTier(step);
+      if (step && !this.holdTier) this.applyTier(step);
     }
     this.lastRendered = true;
     this.updateDebug();

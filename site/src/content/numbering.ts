@@ -1,4 +1,13 @@
-import { parseSourceRef, type Content } from "./types";
+import { parseSourceRef, type Block, type Content, type Section } from "./types";
+
+/** A section's blocks in the order the page shows them: beat by beat, details after the body, figures last. */
+export function blocksInReadingOrder(section: Section): Block[] {
+  const byId = new Map(section.blocks.map((b) => [b.id, b]));
+  const ids = (section.beats ?? []).flatMap((beat) => [...(beat.blocks ?? []), ...(beat.more ?? [])]);
+  const told = ids.map((id) => byId.get(id)).filter((b): b is Block => b !== undefined);
+  const rest = section.blocks.filter((b) => !ids.includes(b.id));
+  return [...told, ...rest];
+}
 
 /** Numbers sources in the order the page first cites them; sources cited only through `via` come after. */
 export function numberSources(content: Content): Map<string, number> {
@@ -7,7 +16,7 @@ export function numberSources(content: Content): Map<string, number> {
     if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
   };
   for (const section of content.sections) {
-    for (const block of section.blocks) {
+    for (const block of blocksInReadingOrder(section)) {
       for (const ref of block.sources ?? []) {
         const parsed = parseSourceRef(ref);
         if (parsed) add(parsed.id);

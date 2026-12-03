@@ -20,6 +20,8 @@ export interface Block {
   /** Source ids, optionally with a page: `intro2027#p3`. */
   sources?: string[];
   role?: "figure" | "needle-type" | "material-note";
+  /** A result from another team's public project material rather than a published study. */
+  external?: boolean;
   needle?: Needle;
   /** File name under `public/stills/`, for figure blocks. */
   still?: string;
@@ -28,12 +30,40 @@ export interface Block {
   en: string;
 }
 
+/** A number a beat counts up to on L1 and shows beside its caption on L0. */
+export interface Stat {
+  kind: Kind;
+  value: number;
+  unit: string;
+  label: Localized;
+}
+
+/**
+ * One step of a section's story: what the 3D scene does while the reader is on it, and the text
+ * about it in three layers. The caption says what to look at; `blocks` explain it; `more` holds
+ * what a reader can open for the details. Captions mark the words that name something in the
+ * scene as `[words](label)`, where `label` is one of the beat's labels.
+ */
+export interface Beat {
+  id: string;
+  kind: Kind;
+  caption: Localized;
+  blocks?: string[];
+  more?: string[];
+  /** Frames of the section's clip the beat plays, from and to. Sections without a clip have none. */
+  frames?: [number, number];
+  /** Scene labels shown during the beat; `key@frame` holds one back until that frame. */
+  labels?: string[];
+  stat?: Stat;
+}
+
 export interface Section {
   id: string;
   order: number;
   nav: Localized;
   title: Localized;
   blocks: Block[];
+  beats: Beat[];
 }
 
 export interface Source {

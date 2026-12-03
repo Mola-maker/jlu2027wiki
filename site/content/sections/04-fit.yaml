@@ -24,3 +24,36 @@ blocks:
     sources: [stills2026]
     zh: 示意，未按比例。贴片压在隆起的斑块上，中央接触，边缘悬空。
     en: Illustrative, not to scale. A patch pressed onto a raised plaque, touching in the centre while the edge is lifted.
+
+beats:
+  - id: s4-question
+    kind: research
+    frames: [0, 26]
+    blocks: [s4-case-limit]
+    caption:
+      zh: 研究留下的问题：贴片边缘有没有碰到隆起的斑块？
+      en: The question the study leaves is whether the edge of the patch touches the raised plaque.
+
+  - id: s4-gap
+    kind: demo
+    frames: [26, 50]
+    labels: [edgeGap]
+    caption:
+      zh: 刚性背衬压在弧面上：中央贴住了，[边缘的针却悬在半空](edgeGap)。
+      en: Pressed onto a curved surface, a rigid backing sits down in the centre, but [the edge needles hang in the air](edgeGap).
+
+  - id: s4-scales
+    kind: background
+    frames: [50, 70]
+    blocks: [s4-two-scales]
+    caption:
+      zh: 所以要分两个尺度看：单根针要保持形状，整片贴片要贴合有弧度、会动的表面。
+      en: So there are two scales to look at. Each needle has to keep its shape, and the whole patch has to fit a curved, moving surface.
+
+  - id: s4-flex
+    kind: demo
+    frames: [70, 100]
+    labels: [flexBacking@80]
+    caption:
+      zh: 换成[柔性背衬](flexBacking)：它顺着弧面弯下去，背衬上起了褶皱。
+      en: A [flexible backing](flexBacking) bends down along the curve, and the backing wrinkles as it does.

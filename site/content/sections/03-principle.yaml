@@ -68,3 +68,58 @@ blocks:
     sources: [stills2026]
     zh: 示意，未按比例。四种微针，从左到右是实心、涂层、可溶、中空。
     en: Illustrative, not to scale. The four kinds of microneedle, from left to right solid, coated, dissolving and hollow.
+
+beats:
+  - id: s3-overview
+    kind: background
+    frames: [0, 14]
+    labels: [solid, coated, dissolving, hollow]
+    blocks: [s3-intro]
+    caption:
+      zh: 看一根微针，要问两件事：物质原来在哪里，又靠什么到达另一侧。
+      en: For each microneedle, ask two things. Where does the substance start, and what carries it across?
+
+  - id: s3-solid-beat
+    kind: background
+    frames: [14, 40]
+    labels: [solid, channel@27]
+    blocks: [s3-solid]
+    caption:
+      zh: "[实心微针](solid)先扎出[微通道](channel)；针拔出以后，成分经通道进入。"
+      en: A [solid microneedle](solid) first makes [micro-channels](channel). Once it is pulled out, the ingredient enters through them.
+
+  - id: s3-coated-beat
+    kind: background
+    frames: [40, 66]
+    labels: [coated]
+    blocks: [s3-coated]
+    caption:
+      zh: "[涂层微针](coated)把成分涂在针的外表面，遇到液体后释放，针体可以取回。"
+      en: A [coated microneedle](coated) carries the ingredient on its outer surface. The coating comes off in fluid, and the needle can be withdrawn.
+
+  - id: s3-dissolving-beat
+    kind: background
+    frames: [66, 100]
+    labels: [dissolving]
+    blocks: [s3-dissolving, s3-case-link]
+    caption:
+      zh: "[可溶微针](dissolving)的成分分布在针体里，针体接触组织液后逐渐溶解。"
+      en: A [dissolving microneedle](dissolving) holds the ingredient in its body, which gradually dissolves in interstitial fluid.
+
+  - id: s3-hollow-beat
+    kind: background
+    frames: [100, 126]
+    labels: [hollow]
+    blocks: [s3-hollow]
+    caption:
+      zh: "[中空微针](hollow)里有空腔，液体沿针腔流动，可以送出，也可以收集。"
+      en: A [hollow microneedle](hollow) has a channel inside. Liquid flows along it, so it can be delivered or collected.
+
+  - id: s3-behaviour
+    kind: background
+    frames: [126, 146]
+    labels: [solid, coated, dissolving, hollow]
+    blocks: [s3-hydrogel]
+    caption:
+      zh: 溶解和吸水膨胀是两种材料行为，不是第五种结构。
+      en: Dissolving and swelling are two material behaviours, not a fifth structure.

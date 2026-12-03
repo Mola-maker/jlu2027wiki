@@ -14,8 +14,8 @@ blocks:
   - id: s6-ideas-intro
     kind: idea
     sources: [intro2027#p7]
-    zh: 下面四条路线，是《微针技术与应用简介》第 7 页列出的微针与合成生物学可能的结合。它们都是设想，不是已经完成的实验。
-    en: The four routes below are possible combinations of microneedles and synthetic biology, listed on page 7 of the Introduction to Microneedle Technology and Applications. They are ideas, not completed experiments.
+    zh: 下面四条路线，是《微针技术与应用简介》第 7 页列出的微针与合成生物学可能的结合。它们都是设想，不是已经完成的实验。每条路线配的例子，是本页作者围绕银屑病这个案例写的设想。
+    en: The four routes below are possible combinations of microneedles and synthetic biology, listed on page 7 of the Introduction to Microneedle Technology and Applications. They are ideas, not completed experiments. The example given with each route is this page's own idea, written around the psoriasis case.
 
   - id: s6-idea-materials
     kind: idea
@@ -24,6 +24,20 @@ blocks:
     zh: 把微生物作为生产材料的底盘，关注它产生的多糖或蛋白能为针体和背衬提供什么性质。
     en: Use microbes as a chassis for producing materials, and ask what properties the polysaccharides or proteins they make could give to the needles and the backing.
 
+
+  - id: s6-example-materials
+    kind: idea
+    title: { zh: 例子：会弯的背衬外圈, en: "Example: a backing ring that bends" }
+    zh: 第 4 节的问题出在背衬边缘。可以设想用微生物产生的多糖做背衬的外圈：中央保持刚性，把按压力传给针；外圈顺着斑块的弧面弯下去。第一步要检验的是，这种材料做成的薄片能不能弯到斑块边缘的弧度而不开裂，对照是现在的刚性背衬。
+    en: The problem in section 4 sits at the edge of the backing. One could imagine making the outer ring of the backing from a polysaccharide produced by microbes. The centre stays rigid and passes the pressing force to the needles, while the ring bends down along the curve of the plaque. The first thing to test is whether a sheet of this material bends to the curve at the plaque's edge without cracking, with today's rigid backing as the control.
+
+  - id: s6-ref-nthu
+    kind: research
+    external: true
+    sources: [nthu2022, intro2027#p6]
+    title: { zh: 往届参照：NTHU-Taiwan 2022, en: "A past team: NTHU-Taiwan 2022" }
+    zh: NTHU-Taiwan（2022）做了有外壳和无外壳两种微针样件，用显微照片比较针体棱边，带外壳的样件棱边更清晰。这是外部项目结果，见该项目结果页图 6 至图 7。它示范了怎样检验一种做法：同时做两种样件，放在显微镜下比。
+    en: NTHU-Taiwan (2022) made microneedle samples with and without a shell and compared the needle edges in micrographs; the shelled samples had sharper edges. This is an external project result, shown in figures 6 and 7 of that project's results page. It shows one way to test a method, by making both kinds of sample and comparing them under a microscope.
   - id: s6-idea-delivery
     kind: idea
     sources: [intro2027#p7]
@@ -31,6 +45,19 @@ blocks:
     zh: 由生物系统生产具有特定作用的分子，把它们放进微针，形成「微针发酵罐」，并在特定条件下释放内容物。
     en: Have a biological system produce molecules with a specific function, load them into microneedles as a "microneedle fermenter", and release the contents under set conditions.
 
+
+  - id: s6-example-delivery
+    kind: idea
+    title: { zh: 例子：可溶针体里的功能分子, en: "Example: functional molecules in dissolving needles" }
+    zh: 把这类分子装进第 3 节那种可溶微针，针体在斑块里溶解时，分子就留在那里。第一步要检验的是，分子从针体材料里释放出来以后还有没有原来的作用；对照是不经过针体材料、直接加入的同一种分子。
+    en: Load such molecules into dissolving microneedles like the ones in section 3, so that they stay in the plaque as the needles dissolve. The first thing to test is whether the molecules still work after being released from the needle material, with the same molecules added directly, without the needle material, as the control.
+
+  - id: s6-calc-volume
+    kind: model
+    sources: [params2026]
+    title: { zh: 一根针能装多少, en: How much one needle holds }
+    zh: 按本页模型的假设尺寸，针长 600 微米、针根半径 150 微米，把针看成圆锥，一根针的体积约 0.014 立方毫米，也就是约 14 纳升；8 × 8 的贴片有 64 根针，合计约 0.9 微升。能装多少分子，上限由这个体积和针体材料决定。
+    en: With this page's assumed dimensions, needles 600 micrometres long with a base radius of 150 micrometres, and treating each needle as a cone, one needle has a volume of about 0.014 cubic millimetres, or about 14 nanolitres. The 64 needles of an 8 × 8 patch hold about 0.9 microlitres in all. That volume and the needle material set the upper limit on how much can be loaded.
   - id: s6-idea-sensing
     kind: idea
     sources: [intro2027#p7]
@@ -38,6 +65,20 @@ blocks:
     zh: 利用生物分子识别微针取得的样本，把目标物的变化转成可读的信号，例如颜色变化或产气。
     en: Use biomolecules to recognise samples taken by microneedles and turn changes in a target into a readable signal, such as a colour change or gas production.
 
+
+  - id: s6-example-sensing
+    kind: idea
+    title: { zh: 例子：边缘接触指示, en: "Example: an edge-contact indicator" }
+    zh: 把这条路线用在第 4 节的问题上。在贴片外圈的针里放入一种生物识别材料，它认出组织液里的某种分子时会变色。取下贴片后，看外圈哪几根针变了色，就知道边缘哪里接触到了斑块。第一步要检验的是，不接触组织液时，这种材料会不会自己变色。
+    en: Apply this route to the problem in section 4. Put a biological recognition material in the outer ring of needles that changes colour when it recognises a molecule in interstitial fluid. Once the patch comes off, the outer needles that changed colour show where the edge touched the plaque. The first thing to test is whether the material changes colour on its own, without touching interstitial fluid.
+
+  - id: s6-ref-uioslo
+    kind: research
+    external: true
+    sources: [uioslo2025, intro2027#p6]
+    title: { zh: 往届参照：UiOslo-Norway 2025, en: "A past team: UiOslo-Norway 2025" }
+    zh: UiOslo-Norway（2025）的 LactIQ 面向运动中的乳酸监测。团队画出了贴片外壳、电极与电子部件的装配图，并在台架上验证了乳酸检测和电信号读取。这是外部项目结果，见该项目硬件页。
+    en: UiOslo-Norway (2025) built LactIQ to monitor lactate during exercise. The team drew the assembly of the patch housing, electrodes and electronics, and verified lactate detection and electrical readout on the bench. This is an external project result, shown on that project's hardware page.
   - id: s6-idea-organisms
     kind: idea
     sources: [intro2027#p7]
@@ -45,6 +86,12 @@ blocks:
     zh: 用微针递送经过合成生物学改造的生物，实现治疗、诊断等功能。
     en: Use microneedles to deliver organisms engineered with synthetic biology, for treatment, diagnosis and other functions.
 
+
+  - id: s6-example-organisms
+    kind: idea
+    title: { zh: 例子：先回答安全问题, en: "Example: answer safety first" }
+    zh: 用可溶微针把改造过的微生物送进斑块，让它们在那里产生需要的分子。这条路线最先要回答安全问题：送进去的生物能不能只留在目标位置，之后能不能被清除。第一轮可以只检验一件事：针体溶解以后，它们是否只停在针道附近。
+    en: Use dissolving microneedles to place engineered microbes in the plaque, where they would make the molecules needed. This route has to answer safety first. Can the organisms be kept at the target site, and can they be cleared afterwards? A first round could test just one thing, whether they stay near the needle tracks after the needles dissolve.
   - id: s6-figure
     kind: demo
     role: figure
@@ -57,3 +104,69 @@ blocks:
     kind: demo
     zh: 本页所有静帧和 3D 画面都是示意，用来说明结构和过程。它们不是显微照片，也不代表真实产品的尺寸。
     en: All stills and 3D views on this page are illustrations of structure and process. They are not micrographs and do not show the dimensions of a real product.
+
+beats:
+  - id: s6-open-beat
+    kind: research
+    frames: [0, 22]
+    blocks: [s6-open]
+    caption:
+      zh: 回到银屑病：贴片边缘有没有碰到斑块，仍然需要一种判断的办法。
+      en: Back to psoriasis. We still need a way to tell whether the edge of the patch touches the plaque.
+
+  - id: s6-routes
+    kind: idea
+    frames: [22, 30]
+    blocks: [s6-ideas-intro]
+    caption:
+      zh: 下面是设想：微针和合成生物学的四种结合，都还没有做成实验。
+      en: What follows are ideas, four ways to combine microneedles with synthetic biology. None of them is a completed experiment.
+
+  - id: s6-materials
+    kind: idea
+    frames: [30, 45]
+    labels: [idea-materials]
+    blocks: [s6-example-materials]
+    more: [s6-idea-materials, s6-ref-nthu]
+    caption:
+      zh: 设想一：[让微生物生产材料](idea-materials)，用来做针体和背衬。
+      en: "Idea one: [have microbes make the material](idea-materials) for the needles and the backing."
+
+  - id: s6-delivery
+    kind: idea
+    frames: [45, 60]
+    labels: [idea-delivery]
+    blocks: [s6-example-delivery]
+    more: [s6-idea-delivery, s6-calc-volume]
+    stat: { kind: model, value: 14, unit: nL, label: { zh: 一根针的体积，模型计算, en: "volume of one needle, model calculation" } }
+    caption:
+      zh: 设想二：[在针体里装上生物系统生产的功能分子](idea-delivery)，到了条件再释放。
+      en: "Idea two: [load the needles with functional molecules made by a biological system](idea-delivery), to be released under set conditions."
+
+  - id: s6-sensing
+    kind: idea
+    frames: [60, 75]
+    labels: [signalOn@64, signalOff@66]
+    blocks: [s6-example-sensing]
+    more: [s6-idea-sensing, s6-ref-uioslo]
+    caption:
+      zh: 设想三：把针取到的样本变成看得见的信号，比如[碰到组织液就变色的针](signalOn)。
+      en: "Idea three: turn what the needles sample into a visible signal, such as [needles that change colour in interstitial fluid](signalOn)."
+
+  - id: s6-organisms
+    kind: idea
+    frames: [75, 100]
+    labels: [idea-organisms]
+    blocks: [s6-example-organisms]
+    more: [s6-idea-organisms]
+    caption:
+      zh: 设想四：[用微针把改造过的生物送到需要的位置](idea-organisms)。
+      en: "Idea four: [use microneedles to place engineered organisms where they are needed](idea-organisms)."
+
+  - id: s6-close
+    kind: demo
+    frames: [100, 124]
+    blocks: [s6-demo-note]
+    caption:
+      zh: 本页所有 3D 画面都是示意，用来说明结构和过程，不是显微照片。
+      en: Every 3D view on this page illustrates structure and process, and none of them is a micrograph.
