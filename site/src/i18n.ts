@@ -21,22 +21,23 @@ export const UI = {
   nav: { zh: "章节", en: "Sections" },
   legend: { zh: "每块内容都标出了性质：", en: "Every block is labelled by what it is:" },
   relayed: { zh: "转述，原文待核", en: "Paraphrased, original not yet checked" },
+  unchecked: { zh: "原文待核", en: "Original not yet checked" },
   sources: { zh: "来源", en: "Sources" },
   noCode: { zh: "本页运行时没有使用外部代码库。", en: "The page uses no external code libraries at run time." },
   doi: { zh: "DOI", en: "DOI" },
 } satisfies Record<string, Localized>;
 
-export const KIND_LABEL: Record<Kind, Localized & { icon: string }> = {
-  background: { zh: "背景知识", en: "Background", icon: "▣" },
-  research: { zh: "研究结果", en: "Research finding", icon: "◆" },
-  demo: { zh: "演示", en: "Demonstration", icon: "▶" },
-  idea: { zh: "设想", en: "Idea", icon: "◇" },
-  model: { zh: "模型计算", en: "Model calculation", icon: "∑" },
+export const KIND_LABEL: Record<Kind, Localized> = {
+  background: { zh: "背景知识", en: "Background" },
+  research: { zh: "研究结果", en: "Research finding" },
+  demo: { zh: "演示", en: "Demonstration" },
+  idea: { zh: "设想", en: "Idea" },
+  model: { zh: "模型计算", en: "Model calculation" },
 };
 
 export const SOURCE_GROUPS: { types: SourceType[]; label: Localized }[] = [
   { types: ["text"], label: { zh: "文字来源", en: "Text sources" } },
-  { types: ["image", "asset"], label: { zh: "图像来源", en: "Image sources" } },
+  { types: ["image", "asset"], label: { zh: "图像和素材来源", en: "Image and asset sources" } },
   { types: ["code"], label: { zh: "代码来源", en: "Code sources" } },
 ];
 

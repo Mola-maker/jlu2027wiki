@@ -2,6 +2,7 @@
 # type: text | image | code | asset
 # via: 原文还没读过、句子取自哪份转述材料时填写。
 # verified: 打开原文核对过页面上引用的那句话，才改成 true。
+# 没有 via 的 verified: false 条目：书目信息来自检索，原文还没读。
 
 - id: intro2027
   type: text
@@ -44,6 +45,26 @@
   cite: "Donnelly RF, et al. Hydrogel-forming microneedle arrays for enhanced transdermal drug delivery. Advanced Functional Materials. 2012;22(23):4879-4890."
   doi: 10.1002/adfm.201200864
   via: intro2027
+  verified: false
+
+- id: cerda2003
+  type: text
+  cite: "Cerda E, Mahadevan L. Geometry and physics of wrinkling. Physical Review Letters. 2003;90(7):074302."
+  verified: false
+
+- id: joodaki2018
+  type: text
+  cite: "Joodaki H, Panzer MB. Skin mechanical properties and modeling: a review. Proceedings of the Institution of Mechanical Engineers, Part H. 2018;232(4):323-343."
+  verified: false
+
+- id: gill2007
+  type: text
+  cite: "Gill HS, Prausnitz MR. Coated microneedles for transdermal delivery. Journal of Controlled Release. 2007;117(2):227-237."
+  verified: false
+
+- id: martanto2006
+  type: text
+  cite: "Martanto W, et al. Microinfusion using hollow microneedles. Pharmaceutical Research. 2006."
   verified: false
 
 - id: stills2026

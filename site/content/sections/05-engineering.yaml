@@ -23,6 +23,13 @@ blocks:
     zh: 比较不同设计时，可以看三项指标：同一表面上，中央与边缘的接触分布；受力前后，针体的形状与完整比例；相同条件下，多个贴片之间的结果差异。
     en: To compare designs, three measures help. How contact is distributed between the centre and the edge on the same surface. The shape and the share of intact needles before and after loading. How much results differ between patches under the same conditions.
 
+  - id: s5-model
+    kind: model
+    sources: [davis2004, cerda2003, joodaki2018, lee2008, gill2007, martanto2006]
+    title: { zh: 模型说明, en: About the model }
+    zh: 下面的实操台用简化模型实时计算，所以每个结果都是模型计算，只作演示。刺入：针尖刺破皮肤所需的力随针尖接触面积线性增加，参照 Davis 等测得的关系。弯折：把针看作针根固定、针尖附近被皮肤托住的锥形柱，用欧拉屈曲求它弯折时的载荷。贴合：把背衬看作弹性基础上的薄板，求每个针位的接触。褶皱：柔性背衬被迫贴上斑块的弧面时会受压，按 Cerda 与 Mahadevan 的薄膜褶皱标度，判断它会不会起皱、褶皱的波长和幅值。皮肤刚度的范围参照 Joodaki 与 Panzer 的综述，递送时间参照 Lee 等、Gill 与 Prausnitz、Martanto 等。所有参数现在都是假设值，核对原文后才改成文献值。
+    en: The bench below computes simplified models in real time, so every result is a model calculation, shown only as a demonstration. Insertion — the force to puncture the skin rises linearly with the tip contact area, following the relation Davis and colleagues measured. Bending — the needle is treated as a tapered column fixed at its base and held by the skin near its tip, and Euler buckling gives the load at which it bends. Fit — the backing is treated as a thin plate on an elastic foundation, and the model finds the contact at each needle. Wrinkles — a flexible backing forced onto the curve of a plaque is compressed, and the film-wrinkling scaling of Cerda and Mahadevan decides whether it wrinkles and gives the wavelength and amplitude. The range of skin stiffness follows the review by Joodaki and Panzer, and delivery times follow Lee and colleagues, Gill and Prausnitz, and Martanto and colleagues. Every parameter is an assumption for now and becomes a literature value only after it is checked against the original paper.
+
   - id: s5-figure
     kind: demo
     role: figure

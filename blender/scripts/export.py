@@ -3,9 +3,10 @@
     blender -b -P blender/scripts/export.py
     python blender/scripts/export.py        # with the bpy module installed
 
-Writes needles.glb (four needle types, broken variants, the coating shell) and skin.glb
-(skin layers with the plaque, ointment, backing). The site build refuses GLBs whose hash
-does not match shared/params.json.
+Writes needles.glb (four needle types, broken variants, the coating shell), skin.glb
+(skin layers with the plaque, ointment, backing) and story.glb (the scroll storyboard, one
+animation per section). The site build refuses GLBs whose hash does not match
+shared/params.json.
 """
 
 import json
@@ -19,6 +20,7 @@ import bpy  # noqa: E402
 
 import build_needles  # noqa: E402
 import build_skin  # noqa: E402
+import build_story  # noqa: E402
 import common  # noqa: E402
 
 GLB_MAGIC = 0x46546C67
@@ -43,7 +45,8 @@ def stamp_glb(path, extras):
     path.write_bytes(header + struct.pack("<II", len(chunk), CHUNK_JSON) + chunk + rest)
 
 
-def export_glb(path, objects):
+def export_glb(path, objects, animations=False):
+    """With `animations`, also writes NLA tracks as clips and custom properties as extras."""
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
         obj.select_set(True)
@@ -56,8 +59,12 @@ def export_glb(path, objects):
         export_apply=False,
         export_morph=True,
         export_morph_normal=True,
-        export_extras=False,
+        export_extras=animations,
         export_materials="EXPORT",
+        export_cameras=False,
+        export_animations=animations,
+        export_animation_mode="NLA_TRACKS",
+        export_optimize_animation_keep_anim_object=True,
     )
 
 
@@ -80,6 +87,21 @@ def main():
     path = common.MODELS_DIR / "skin.glb"
     export_glb(path, skin)
     stamp_glb(path, stamp)
+    print(f"wrote {path} ({path.stat().st_size} bytes)")
+
+    common.clear_scene()
+    story = build_story.build(params)
+    path = common.MODELS_DIR / "story.glb"
+    export_glb(path, story, animations=True)
+    stamp_glb(
+        path,
+        {
+            **stamp,
+            "frames": build_story.FRAMES,
+            "drapeFrames": list(build_story.DRAPE_FRAMES),
+            "fps": bpy.context.scene.render.fps,
+        },
+    )
     print(f"wrote {path} ({path.stat().st_size} bytes)")
 
 

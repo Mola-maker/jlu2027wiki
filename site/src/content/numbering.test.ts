@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citesRelayedSource, numberSources } from "./numbering";
+import { citesRelayedSource, citesUncheckedSource, numberSources } from "./numbering";
 import type { Content } from "./types";
 
 const content: Content = {
@@ -35,5 +35,14 @@ describe("citesRelayedSource", () => {
   it("is true when a cited source is relayed and unverified", () => {
     expect(citesRelayedSource(content, ["paper"])).toBe(true);
     expect(citesRelayedSource(content, ["intro#p2"])).toBe(false);
+  });
+});
+
+describe("citesUncheckedSource", () => {
+  it("is true only for an unverified source that is not relayed", () => {
+    const withSearch: Content = { ...content, sources: [...content.sources, { id: "found", type: "text", cite: "Found", verified: false }] };
+    expect(citesUncheckedSource(withSearch, ["found"])).toBe(true);
+    expect(citesUncheckedSource(withSearch, ["paper"])).toBe(false);
+    expect(citesUncheckedSource(withSearch, ["intro"])).toBe(false);
   });
 });

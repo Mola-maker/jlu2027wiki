@@ -27,3 +27,11 @@ export function citesRelayedSource(content: Content, refs: string[] | undefined)
     return Boolean(source?.via && !source.verified);
   });
 }
+
+/** True when a cited source was found by search but not yet read, and is not relayed through another source. */
+export function citesUncheckedSource(content: Content, refs: string[] | undefined): boolean {
+  return (refs ?? []).some((ref) => {
+    const source = content.sources.find((s) => s.id === parseSourceRef(ref)?.id);
+    return Boolean(source && !source.via && !source.verified);
+  });
+}

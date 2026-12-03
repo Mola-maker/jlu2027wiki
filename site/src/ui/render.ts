@@ -1,5 +1,6 @@
 import codeSources from "virtual:code-sources";
-import { citesRelayedSource, numberSources } from "../content/numbering";
+import { sources as fontSources } from "../fonts/manifest.json";
+import { citesRelayedSource, citesUncheckedSource, numberSources } from "../content/numbering";
 import { KINDS, parseSourceRef, type Block, type Content, type Lang, type Section, type Source } from "../content/types";
 import { KIND_LABEL, SOURCE_GROUPS, UI, pageLabel } from "../i18n";
 
@@ -15,9 +16,26 @@ function h(tag: string, attrs: Record<string, string> = {}, ...children: Child[]
   return el;
 }
 
+// Drawn as SVG so the shapes match on every system; font glyphs for these vary and some render as emoji.
+const KIND_ICON: Record<Block["kind"], string> = {
+  background: '<rect x="2" y="2" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="5.5" y="5.5" width="5" height="5" fill="currentColor"/>',
+  research: '<path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="currentColor"/>',
+  demo: '<path d="M4 2.5v11L13.5 8Z" fill="currentColor"/>',
+  idea: '<path d="M8 2 14 8 8 14 2 8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.2 1.6"/>',
+  model: '<path d="M3.5 2.5h9v2.2H7l3.6 3.3L7 11.3h5.5v2.2h-9v-1.8L7.6 8 3.5 4.3Z" fill="currentColor"/>',
+};
+
+function icon(kind: Block["kind"]): Element {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "badge-icon");
+  svg.innerHTML = KIND_ICON[kind];
+  return svg;
+}
+
 function badge(kind: Block["kind"], lang: Lang): HTMLElement {
-  const label = KIND_LABEL[kind];
-  return h("span", { class: `badge badge-${kind}` }, h("span", { "aria-hidden": "true" }, label.icon), " ", label[lang]);
+  return h("span", { class: `badge badge-${kind}` }, icon(kind), KIND_LABEL[kind][lang]);
 }
 
 function citations(refs: string[] | undefined, numbers: Map<string, number>, lang: Lang): HTMLElement | null {
@@ -45,6 +63,7 @@ function meta(block: Block, content: Content, lang: Lang): HTMLElement {
     { class: "block-meta" },
     badge(block.kind, lang),
     citesRelayedSource(content, block.sources) && h("span", { class: "badge badge-relayed" }, UI.relayed[lang]),
+    citesUncheckedSource(content, block.sources) && h("span", { class: "badge badge-relayed" }, UI.unchecked[lang]),
   );
 }
 
@@ -122,9 +141,14 @@ function renderSources(content: Content, numbers: Map<string, number>, lang: Lan
           source.url && " ",
           source.url && h("a", { href: source.url, rel: "noopener" }, source.url),
           source.license && ` (${source.license})`,
-          source.via && !source.verified && h("span", { class: "badge badge-relayed" }, UI.relayed[lang]),
+          !source.verified && h("span", { class: "badge badge-relayed" }, source.via ? UI.relayed[lang] : UI.unchecked[lang]),
         ),
       );
+    }
+    if (group.types.includes("asset")) {
+      for (const font of fontSources) {
+        list.append(h("li", {}, `${font.name} (${font.license}) `, h("a", { href: font.url, rel: "noopener" }, font.url)));
+      }
     }
     if (group.types.includes("code")) {
       for (const pkg of codeSources) {

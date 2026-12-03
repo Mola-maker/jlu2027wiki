@@ -1,0 +1,242 @@
+import {
+  NeutralToneMapping,
+  PCFShadowMap,
+  PMREMGenerator,
+  SRGBColorSpace,
+  WebGLRenderer,
+  type PerspectiveCamera,
+  type Scene,
+  type Texture,
+} from "three";
+import { fitToRegion, type Region } from "./fit";
+import { Governor, type Tier } from "./governor";
+import { disposeTree, studioScene } from "./look";
+
+/** Something the stage can draw: the storyboard or the bench. */
+export interface View {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  /** The vertical field of view (degrees) and aspect the shots were framed for. */
+  readonly designFov: number;
+  readonly designAspect: number;
+  /** Advances by `dt` seconds; returns true when the picture changed. */
+  update(dt: number): boolean;
+  /** The band of the canvas the subject should fill. */
+  region(width: number, height: number): Region;
+  /** Places HTML overlays after a render. */
+  afterRender?(width: number, height: number): void;
+  setTier(tier: Tier): void;
+  /** Called when another view takes the stage; overlays the view placed should go. */
+  onHide?(): void;
+  dispose(): void;
+}
+
+/**
+ * A canvas and its renderer, shared by every view. By default the canvas is fixed behind the text
+ * and fills the window; given a `container`, it fills that element instead, for the bench on L0.
+ */
+export class Stage {
+  readonly canvas: HTMLCanvasElement;
+  readonly overlay: HTMLDivElement;
+  /** The "illustrative, not to scale" tag; it sits in the bottom-left corner of the view's region. */
+  readonly tag: HTMLParagraphElement;
+  readonly renderer: WebGLRenderer;
+  readonly environment: Texture;
+  readonly governor = new Governor();
+  private view: View | null = null;
+  private dirty = true;
+  private frame = 0;
+  private last = 0;
+  private lastRendered = false;
+  private running = false;
+  private debug: HTMLElement | null = null;
+  private readonly resizeObserver: ResizeObserver;
+  /** Called every animation frame before the view updates; the controller picks the view here. */
+  onTick: (() => void) | null = null;
+
+  constructor(
+    private readonly onFallback: (reason: string) => void,
+    private readonly container: HTMLElement | null = null,
+  ) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.className = container ? "stage stage-inline" : "stage";
+    this.canvas.setAttribute("aria-hidden", "true");
+    this.overlay = document.createElement("div");
+    this.overlay.className = container ? "stage-overlay stage-inline" : "stage-overlay";
+    this.overlay.setAttribute("aria-hidden", "true");
+    this.tag = document.createElement("p");
+    this.tag.className = "stage-tag";
+    this.overlay.append(this.tag);
+    if (container) container.append(this.canvas, this.overlay);
+    else document.body.prepend(this.canvas, this.overlay);
+
+    // The canvas is transparent: the pool of light behind the subject is a CSS gradient under it,
+    // centred on the view's region (see --stage-x in styles.css), which costs no fill rate.
+    this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    // Neutral keeps the skin's hue and saturation and only rolls off the highlights.
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const pmrem = new PMREMGenerator(this.renderer);
+    const studio = studioScene();
+    this.environment = pmrem.fromScene(studio, 0.03).texture;
+    disposeTree(studio);
+    pmrem.dispose();
+
+    this.canvas.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      this.onFallback("context lost");
+    });
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container ?? document.documentElement);
+    this.resize();
+
+    if (import.meta.env.DEV) window.addEventListener("keydown", this.toggleDebug);
+  }
+
+  setView(view: View | null): void {
+    if (view === this.view) return;
+    this.view?.onHide?.();
+    this.view = view;
+    view?.setTier(this.governor.name);
+    this.dirty = true;
+    this.canvas.classList.toggle("stage-empty", view === null);
+  }
+
+  get currentView(): View | null {
+    return this.view;
+  }
+
+  invalidate(): void {
+    this.dirty = true;
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  stop(): void {
+    this.running = false;
+    cancelAnimationFrame(this.frame);
+  }
+
+  /** Briefly dims the canvas, to soften a cut between shots. */
+  dip(): void {
+    this.canvas.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+  }
+
+  dispose(): void {
+    this.stop();
+    this.resizeObserver.disconnect();
+    window.removeEventListener("keydown", this.toggleDebug);
+    this.view?.dispose();
+    this.environment.dispose();
+    this.renderer.dispose();
+    this.canvas.remove();
+    this.overlay.remove();
+    this.debug?.remove();
+  }
+
+  /** The drawing size in CSS pixels. */
+  get size(): { width: number; height: number } {
+    if (this.container) return { width: this.container.clientWidth, height: this.container.clientHeight };
+    return { width: window.innerWidth, height: window.innerHeight };
+  }
+
+  private resize(): void {
+    const { width, height } = this.size;
+    this.renderer.setSize(width, height, false);
+    this.dirty = true;
+  }
+
+  private applyTier(tier: Tier): void {
+    if (tier === "l0") {
+      this.onFallback("frame rate");
+      return;
+    }
+    if (tier === "pixelRatio1") this.renderer.setPixelRatio(1);
+    if (tier === "noShadows") this.renderer.shadowMap.enabled = false;
+    this.view?.setTier(tier);
+    this.resize();
+  }
+
+  private readonly tick = (now: number): void => {
+    if (!this.running) return;
+    this.frame = requestAnimationFrame(this.tick);
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const frameMs = now - this.last;
+    this.last = now;
+    if (document.hidden) {
+      this.lastRendered = false;
+      return;
+    }
+    this.onTick?.();
+    const view = this.view;
+    if (!view) {
+      this.lastRendered = false;
+      return;
+    }
+    const changed = view.update(dt);
+    if (!changed && !this.dirty) {
+      this.lastRendered = false;
+      this.governor.reset();
+      this.updateDebug();
+      return;
+    }
+    this.dirty = false;
+    const { width, height } = this.size;
+    if (width === 0 || height === 0) return;
+    const region = view.region(width, height);
+    const fit = fitToRegion(view.designFov, view.designAspect, width, height, region);
+    const camera = view.camera;
+    camera.fov = fit.fov;
+    camera.aspect = fit.aspect;
+    camera.setViewOffset(fit.fullWidth, fit.fullHeight, fit.offsetX, 0, fit.width, fit.height);
+    this.renderer.render(view.scene, camera);
+    view.afterRender?.(width, height);
+    this.tag.style.transform = `translateX(${Math.round(region.left)}px)`;
+    // The light pool and vignette in styles.css centre on the region; the canvas and overlay inherit this.
+    (this.container ?? document.body).style.setProperty("--stage-x", `${Math.round((region.left + region.right) / 2)}px`);
+    // Only consecutive rendered frames say anything about the frame rate.
+    if (this.lastRendered) {
+      const step = this.governor.sample(frameMs, now);
+      if (step) this.applyTier(step);
+    }
+    this.lastRendered = true;
+    this.updateDebug();
+  };
+
+  private readonly toggleDebug = (event: KeyboardEvent): void => {
+    if (event.key !== "`") return;
+    if (this.debug) {
+      this.debug.remove();
+      this.debug = null;
+      return;
+    }
+    this.debug = document.createElement("pre");
+    this.debug.className = "stage-debug";
+    document.body.append(this.debug);
+    this.updateDebug();
+  };
+
+  private updateDebug(): void {
+    if (!this.debug) return;
+    const info = this.renderer.info.render;
+    const fps = this.governor.fps;
+    this.debug.textContent = [
+      `fps       ${fps === null ? "idle" : fps.toFixed(0)}`,
+      `calls     ${info.calls}`,
+      `triangles ${info.triangles}`,
+      `tier      ${this.governor.name}`,
+      `ratio     ${this.renderer.getPixelRatio()}`,
+    ].join("\n");
+  }
+}

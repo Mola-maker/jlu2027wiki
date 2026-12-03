@@ -1,13 +1,37 @@
 {
-  "about": "Single source of dimensions for the Blender scripts and the site. Lengths are micrometres. Blender and three.js use 1 unit = 1 mm. status is assumption until the value is checked against the source named in note; then set status to literature and add the source id from site/content/sources.yaml.",
+  "about": "Single source of dimensions and model constants for the Blender scripts and the site. Lengths are micrometres unless the key names another unit. Blender and three.js use 1 unit = 1 mm. status is assumption until the value is checked against the source named in note; then set status to literature and add the source id from site/content/sources.yaml in source.",
   "array": {
-    "rows": { "value": 8, "unit": "count", "status": "assumption" },
-    "cols": { "value": 8, "unit": "count", "status": "assumption" },
-    "pitch_um": { "value": 600, "min": 300, "max": 1000, "unit": "um", "status": "assumption" }
+    "rows": {
+      "value": 8,
+      "unit": "count",
+      "status": "assumption"
+    },
+    "cols": {
+      "value": 8,
+      "unit": "count",
+      "status": "assumption"
+    },
+    "pitch_um": {
+      "value": 600,
+      "min": 300,
+      "max": 1000,
+      "unit": "um",
+      "status": "assumption"
+    }
   },
   "needle": {
-    "length_um": { "value": 600, "min": 300, "max": 900, "unit": "um", "status": "assumption" },
-    "base_radius_um": { "value": 150, "unit": "um", "status": "assumption" },
+    "length_um": {
+      "value": 600,
+      "min": 300,
+      "max": 900,
+      "unit": "um",
+      "status": "assumption"
+    },
+    "base_radius_um": {
+      "value": 150,
+      "unit": "um",
+      "status": "assumption"
+    },
     "tip_radius_um": {
       "value": 5,
       "min": 2,
@@ -16,8 +40,16 @@
       "status": "assumption",
       "note": "Davis et al. 2004 relates insertion force to tip interfacial area; check their tip sizes."
     },
-    "lumen_radius_um": { "value": 40, "unit": "um", "status": "assumption" },
-    "coating_thickness_um": { "value": 12, "unit": "um", "status": "assumption" },
+    "lumen_radius_um": {
+      "value": 40,
+      "unit": "um",
+      "status": "assumption"
+    },
+    "coating_thickness_um": {
+      "value": 12,
+      "unit": "um",
+      "status": "assumption"
+    },
     "broken_fraction": {
       "value": 0.55,
       "unit": "ratio",
@@ -28,11 +60,55 @@
   "backing": {
     "thickness_um": {
       "value": 250,
+      "min": 25,
+      "max": 1000,
       "unit": "um",
       "status": "assumption",
+      "source": "rajabi2016",
       "note": "Check the flexible base thickness in Rajabi et al. 2016."
     },
-    "margin_um": { "value": 500, "unit": "um", "status": "assumption" }
+    "margin_um": {
+      "value": 500,
+      "unit": "um",
+      "status": "assumption"
+    },
+    "modulus_MPa": {
+      "value": 2500,
+      "min": 0.1,
+      "max": 200000,
+      "unit": "MPa",
+      "status": "assumption",
+      "note": "Polyimide-like film. Rigid backings are modelled as infinitely stiff."
+    },
+    "poisson": {
+      "value": 0.4,
+      "unit": "ratio",
+      "status": "assumption"
+    }
+  },
+  "backing_presets": {
+    "film_modulus_MPa": {
+      "value": 2500,
+      "unit": "MPa",
+      "status": "assumption",
+      "note": "Thin polyimide-like film."
+    },
+    "film_thickness_um": {
+      "value": 25,
+      "unit": "um",
+      "status": "assumption"
+    },
+    "elastomer_modulus_MPa": {
+      "value": 10,
+      "unit": "MPa",
+      "status": "assumption",
+      "note": "Firm silicone or polyurethane elastomer."
+    },
+    "elastomer_thickness_um": {
+      "value": 500,
+      "unit": "um",
+      "status": "assumption"
+    }
   },
   "skin": {
     "stratum_corneum_um": {
@@ -47,7 +123,11 @@
       "status": "assumption",
       "note": "Sandby-Moller et al. 2003 abstract gives 56.6 to 81.5 um by body site; check the paper."
     },
-    "dermis_um": { "value": 1200, "unit": "um", "status": "assumption" }
+    "dermis_um": {
+      "value": 1200,
+      "unit": "um",
+      "status": "assumption"
+    }
   },
   "plaque": {
     "height_um": {
@@ -56,9 +136,196 @@
       "status": "assumption",
       "note": "No source gives plaque elevation above the surrounding skin; ultrasound studies report thickness instead."
     },
-    "radius_um": { "value": 3000, "unit": "um", "status": "assumption" }
+    "radius_um": {
+      "value": 3000,
+      "unit": "um",
+      "status": "assumption"
+    }
   },
   "ointment": {
-    "thickness_um": { "value": 60, "unit": "um", "status": "assumption" }
+    "thickness_um": {
+      "value": 60,
+      "unit": "um",
+      "status": "assumption"
+    }
+  },
+  "materials": {
+    "steel_modulus_MPa": {
+      "value": 200000,
+      "unit": "MPa",
+      "status": "assumption",
+      "source": "rajabi2016",
+      "note": "Stainless steel. Check Rajabi et al. 2016 or a materials handbook."
+    },
+    "polymer_modulus_MPa": {
+      "value": 3000,
+      "unit": "MPa",
+      "status": "assumption",
+      "source": "lee2008",
+      "note": "Dissolving needle matrix. Check the materials in Lee et al. 2008."
+    }
+  },
+  "buckling": {
+    "tip_support_um": {
+      "value": 30,
+      "unit": "um",
+      "status": "assumption",
+      "note": "Length below the tip that the skin dimple holds sideways. Not measured. The buckling load rises steeply with it: about 0.07 N at 0 um and 1 N at 50 um for the default dissolving needle."
+    }
+  },
+  "insertion": {
+    "base_force_N": {
+      "value": 0.03,
+      "unit": "N",
+      "status": "assumption",
+      "source": "davis2004",
+      "note": "Intercept of the force against tip-area line. Davis et al. 2004 report the relation as linear; check their fit."
+    },
+    "area_pressure_MPa": {
+      "value": 50,
+      "unit": "MPa",
+      "status": "assumption",
+      "source": "davis2004",
+      "note": "Slope of insertion force against tip interfacial area, in N per square millimetre. Check Davis et al. 2004."
+    },
+    "tenting_stiffness_N_per_mm": {
+      "value": 0.3,
+      "unit": "N/mm",
+      "status": "assumption",
+      "note": "How hard the skin pushes back on one needle before it is punctured."
+    },
+    "embedded_stiffness_N_per_mm": {
+      "value": 0.3,
+      "unit": "N/mm",
+      "status": "assumption",
+      "note": "How hard the tissue pushes back once the needle is in and is pushed deeper. Taken equal to the tenting stiffness."
+    },
+    "plaque_factor": {
+      "value": 2.0,
+      "unit": "ratio",
+      "status": "assumption",
+      "note": "Psoriatic plaques have a thickened stratum corneum. No source gives the change in insertion force."
+    }
+  },
+  "skin_mechanics": {
+    "foundation_N_per_mm3": {
+      "value": 0.1,
+      "unit": "N/mm^3",
+      "status": "assumption",
+      "source": "joodaki2018",
+      "note": "Spring bed under the backing once it touches the skin. Joodaki and Panzer 2018 list skin moduli from about 5 kPa to 140 MPa; pick the indentation range."
+    },
+    "modulus_MPa": {
+      "value": 0.1,
+      "unit": "MPa",
+      "status": "assumption",
+      "source": "joodaki2018",
+      "note": "Substrate modulus for the wrinkle model. See Joodaki and Panzer 2018."
+    }
+  },
+  "site": {
+    "joint_radius_um": {
+      "value": 8000,
+      "unit": "um",
+      "status": "assumption",
+      "note": "Radius of a bent finger joint. No source."
+    },
+    "crease_amplitude_um": {
+      "value": 60,
+      "unit": "um",
+      "status": "assumption",
+      "note": "Skin creases over a joint. No source."
+    },
+    "crease_wavelength_um": {
+      "value": 1200,
+      "unit": "um",
+      "status": "assumption",
+      "note": "Spacing of the creases. No source."
+    }
+  },
+  "press": {
+    "force_N": {
+      "value": 5,
+      "min": 0,
+      "max": 20,
+      "unit": "N",
+      "status": "assumption",
+      "note": "Gentle thumb press on the whole patch."
+    }
+  },
+  "tolerance": {
+    "length_cv": {
+      "value": 0.03,
+      "unit": "ratio",
+      "status": "assumption",
+      "source": "intro2027",
+      "note": "Spread of needle length between needles, as a coefficient of variation. The Introduction only names manufacturing consistency."
+    },
+    "tip_cv": {
+      "value": 0.15,
+      "unit": "ratio",
+      "status": "assumption",
+      "note": "Spread of tip radius."
+    },
+    "force_cv": {
+      "value": 0.15,
+      "unit": "ratio",
+      "status": "assumption",
+      "note": "Spread of press force between applications."
+    },
+    "offset_um": {
+      "value": 300,
+      "unit": "um",
+      "status": "assumption",
+      "note": "Standard deviation of where the patch lands on the plaque."
+    },
+    "thickness_cv": {
+      "value": 0.05,
+      "unit": "ratio",
+      "status": "assumption",
+      "note": "Spread of backing thickness."
+    },
+    "samples": {
+      "value": 40,
+      "unit": "count",
+      "status": "assumption",
+      "note": "Presses per Monte Carlo run."
+    }
+  },
+  "delivery": {
+    "dissolving_minutes": {
+      "value": 10,
+      "unit": "min",
+      "status": "assumption",
+      "source": "lee2008",
+      "note": "Time for the needle matrix to dissolve. Check the results section of Lee et al. 2008."
+    },
+    "coating_minutes": {
+      "value": 2,
+      "unit": "min",
+      "status": "assumption",
+      "source": "gill2007",
+      "note": "Time for the coating to come off in the skin. Check Gill and Prausnitz 2007."
+    },
+    "coating_efficiency": {
+      "value": 0.8,
+      "unit": "ratio",
+      "status": "assumption",
+      "source": "gill2007",
+      "note": "Share of the coated dose that enters the skin. Gill and Prausnitz 2007 define it as the amount in the skin over the amount coated."
+    },
+    "hollow_flow_ul_per_h": {
+      "value": 50,
+      "unit": "uL/h",
+      "status": "assumption",
+      "source": "martanto2006",
+      "note": "Martanto et al. 2006 abstract: 15 to 96 uL/h without retraction."
+    },
+    "solid_channel_minutes": {
+      "value": 30,
+      "unit": "min",
+      "status": "assumption",
+      "note": "Time the channels stay open for an ointment applied afterwards. No source."
+    }
   }
 }

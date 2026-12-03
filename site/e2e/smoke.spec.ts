@@ -17,7 +17,8 @@ function collectErrors(page: Page): string[] {
 for (const lang of ["zh", "en"] as const) {
   test(`shows all six sections with their stills in ${lang}`, async ({ page }, testInfo) => {
     const errors = collectErrors(page);
-    await page.goto(`./?lang=${lang}`);
+    // The stills belong to the static page; with WebGL the storyboard takes their place.
+    await page.goto(`./?lang=${lang}&3d=off`);
     await expect(page.locator("html")).toHaveAttribute("lang", lang === "zh" ? "zh-CN" : "en");
 
     for (const id of SECTIONS) {

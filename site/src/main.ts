@@ -1,12 +1,15 @@
+import "./fonts/fonts.css";
 import "./styles.css";
 import { content } from "./content";
 import type { Lang } from "./content/types";
+import { Enhancer } from "./enhance";
 import { HTML_LANG, STORAGE_KEY, UI, resolveLang } from "./i18n";
 import { renderPage } from "./ui/render";
 
 const root = document.getElementById("app")!;
 const skip = document.querySelector<HTMLAnchorElement>(".skip-link")!;
 let observer: IntersectionObserver | null = null;
+const enhancer = new Enhancer(import.meta.env.BASE_URL);
 
 function readStoredLang(): string | null {
   try {
@@ -58,6 +61,7 @@ function render(lang: Lang): void {
   page.header.querySelector("button.lang-switch")!.addEventListener("click", () => switchLang(lang === "zh" ? "en" : "zh"));
   trackCurrentSection(page.nav);
   if (keep) document.getElementById(keep)?.scrollIntoView({ block: "start", behavior: "instant" });
+  enhancer.update(lang);
 }
 
 function switchLang(lang: Lang): void {

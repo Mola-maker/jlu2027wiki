@@ -4,3 +4,4 @@ site/dist/
 site/test-results/
 site/playwright-report/
 __pycache__/
+site/.font-cache/

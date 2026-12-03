@@ -26,9 +26,21 @@ STILLS_PREVIEW=1 python blender/scripts/render_stills.py  # 低分辨率预览
 | --- | --- | --- |
 | `export.py` | `site/public/models/needles.glb` | 四种针、各自的断尖版本、涂层壳体。完整的针带 `length` 和 `tip` 两个形状键。 |
 | `export.py` | `site/public/models/skin.glb` | 角质层、活性表皮、真皮三层，斑块，药膏，网格加密的背衬。 |
+| `export.py` | `site/public/models/story.glb` | 滚动故事板：一个场景，每节一个动画片段，标签锚点。不带相机。 |
 | `render_stills.py` | `site/public/stills/s1.webp` 到 `s6.webp` | 每节一张 L0 静帧，1280 × 720。 |
+| `preview_story.py` | 命令行给的目录 | 用网站的相机渲染故事板的几帧，低分辨率，只看构图和时间。 |
 
 `export.py` 把 `params.json` 的 SHA-256 写进每个 GLB 的 `asset.extras.paramsHash`。网站构建时比对这个值。改了参数没有重新导出，构建会失败。
+
+## 运镜
+
+故事板的相机写在 `shared/story_shots.json`，网页直接读。`shots.py` 按网页的方式采样，`preview_story.py` 用它摆相机：
+
+```bash
+python blender/scripts/preview_story.py /tmp/preview s1,s4 0,50,100
+```
+
+改镜头只改 JSON，不用重新导出 GLB。
 
 ## 形状键
 
