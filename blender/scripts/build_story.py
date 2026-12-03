@@ -179,6 +179,8 @@ def drug_particles(params, count=36, seed=3):
         y = rng.uniform(0.02, 0.35)
         z = build_skin.plaque_height(params, math.hypot(x, y)) + rng.uniform(0.012, 0.045)
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=rng.uniform(0.008, 0.014), location=(x, y, z))
+        # The clips key the drug's location from the world origin, so the joined mesh must keep its origin there.
+        bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
         parts.append(bpy.context.view_layer.objects.active)
     mat = common.material("drug", (0.95, 0.66, 0.2), roughness=0.4)
     for obj in parts:
