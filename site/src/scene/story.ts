@@ -27,12 +27,12 @@ import { plaqueHeight } from "../physics/surface";
 import { drapeWeights, gridOrder, sampleSheet, type Vec3 } from "./drape";
 import type { Region } from "./fit";
 import type { Tier } from "./governor";
-import { Rig, STORY_ROLES, TISSUE_SHADE, addDepthShade, createFloor, disposeTree, lookMaterial, type Role } from "./look";
+import { Rig, STORY_ROLES, createFloor, disposeTree, lookMaterial, type Role } from "./look";
 import { spreadLabels } from "./labels";
-import { SKIN_RELIEF, addSkinRelief } from "./relief";
 import { cameraPosition, lensFov, parseShots, sampleShot } from "./shots";
 import type { View } from "./stage";
 import { STAGE } from "./strings";
+import { addTissue, setSkinDepth, type TissueTextures } from "./tissue";
 
 const SHOTS = parseShots(shotFile);
 const UP: Vec3 = [0, 1, 0];
@@ -163,9 +163,9 @@ export class StoryView implements View {
   private wanted = { clip: "s1", progress: 0 };
   private applied = { clip: "", progress: -1 };
 
-  static async load(url: string, environment: Texture, overlay: HTMLElement, lang: Lang): Promise<StoryView> {
-    const gltf = await new GLTFLoader().loadAsync(url);
-    return new StoryView(gltf.scene, gltf.animations, gltf.asset.extras as StoryExtras, environment, overlay, lang);
+  static async load(url: string, environment: Texture, tissue: Promise<TissueTextures>, overlay: HTMLElement, lang: Lang): Promise<StoryView> {
+    const [gltf, textures] = await Promise.all([new GLTFLoader().loadAsync(url), tissue]);
+    return new StoryView(gltf.scene, gltf.animations, gltf.asset.extras as StoryExtras, environment, textures, overlay, lang);
   }
 
   private constructor(
@@ -173,6 +173,7 @@ export class StoryView implements View {
     clips: AnimationClip[],
     extras: StoryExtras,
     environment: Texture,
+    tissue: TissueTextures,
     overlay: HTMLElement,
     lang: Lang,
   ) {
@@ -191,9 +192,11 @@ export class StoryView implements View {
     };
     const accent = dressed("accent");
     const wire = new MeshBasicMaterial({ color: 0x9fc1f2, wireframe: true, transparent: true, opacity: 0.7 });
-    const plaqueRadius = mm(value("plaque.radius_um"));
+    const plaque = { height: mm(value("plaque.height_um")), radius: mm(value("plaque.radius_um")) };
+    const plaqueSkin = (x: number, y: number) => plaqueHeight(Math.hypot(x, y), plaque.height, plaque.radius);
+    // Section 3's lineup stands on flat skin without a plaque.
     const flatSkin = lookMaterial("skinSurface");
-    addSkinRelief(flatSkin, { ...SKIN_RELIEF, plaqueRadius: 0 });
+    addTissue(flatSkin, tissue, "surface");
 
     const skinBox = new Box3();
     const templates = new Map<string, Mesh>();
@@ -204,6 +207,8 @@ export class StoryView implements View {
       mesh.receiveShadow = true;
       if (mesh.name.startsWith("tpl_")) templates.set(mesh.name, mesh);
       if (mesh.name.startsWith("skin_")) skinBox.expandByObject(mesh);
+      if (mesh.name.startsWith("skin_")) setSkinDepth(mesh.geometry, plaqueSkin);
+      if (mesh.name.startsWith("s3_skin_")) setSkinDepth(mesh.geometry, () => 0);
       if (mesh.name.startsWith("idea_")) {
         mesh.material = wire;
         mesh.castShadow = false;
@@ -213,10 +218,9 @@ export class StoryView implements View {
       if (!role) return;
       mesh.material = mesh.name.startsWith("s3_") && role === "skinSurface" ? flatSkin : dressed(role);
     });
-    addSkinRelief(dressed("skinSurface"), { ...SKIN_RELIEF, plaqueRadius });
-    // The flat skin surface is at height 0; the plaque rises above it and stays fully lit.
-    addDepthShade(dressed("viableEpidermis"), { ...TISSUE_SHADE.viableEpidermis, top: 0 });
-    addDepthShade(dressed("dermis"), { ...TISSUE_SHADE.dermis, top: 0 });
+    addTissue(dressed("skinSurface"), tissue, "surface", { x: 0, y: 0, radius: plaque.radius });
+    addTissue(dressed("viableEpidermis"), tissue, "viableEpidermis");
+    addTissue(dressed("dermis"), tissue, "dermis");
     // One table per set, shown with its own shots, so the far one never glows in a wide shot.
     this.floors = [new Vector2(0, 0), new Vector2(LINEUP_CENTRE.x, LINEUP_CENTRE.z)].map((centre) => {
       const floor = createFloor([centre]);

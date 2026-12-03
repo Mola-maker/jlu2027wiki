@@ -27,7 +27,8 @@ STILLS_PREVIEW=1 python blender/scripts/render_stills.py  # 低分辨率预览
 | `export.py` | `site/public/models/needles.glb` | 四种针、各自的断尖版本、涂层壳体。完整的针带 `length` 和 `tip` 两个形状键。 |
 | `export.py` | `site/public/models/skin.glb` | 角质层、活性表皮、真皮三层，斑块，药膏，网格加密的背衬。 |
 | `export.py` | `site/public/models/story.glb` | 滚动故事板：一个场景，每节一个动画片段，标签锚点。不带相机。 |
-| `render_stills.py` | `site/public/stills/s1.webp` 到 `s6.webp` | 每节一张 L0 静帧，1280 × 720。 |
+| `render_stills.py` | `site/public/stills/s1.webp` 到 `s6.webp` | 每节一张 L0 静帧，1280 × 720。皮肤用 `tissue.py` 的节点图。 |
+| `bake_textures.py` | `site/public/textures/*.webp`、`shared/tissue_textures.json` | 皮肤表面、斑块鳞屑、分层切面三组贴图，见下文「皮肤贴图」。 |
 | `preview_story.py` | 命令行给的目录 | 用网站的相机渲染故事板的几帧，低分辨率，只看构图和时间。 |
 
 `export.py` 把 `params.json` 的 SHA-256 写进每个 GLB 的 `asset.extras.paramsHash`。网站构建时比对这个值。改了参数没有重新导出，构建会失败。
@@ -42,13 +43,33 @@ python blender/scripts/preview_story.py /tmp/preview s1,s4 0,50,100
 
 改镜头只改 JSON，不用重新导出 GLB。
 
+## 皮肤贴图
+
+`tissue.py` 用着色器节点图生成三种可平铺的皮肤纹理，单位都是毫米：
+
+- 表面（4 × 4 毫米一块）：三组相隔 60° 的主皮沟围成三角和菱形，组内有断续的细沟，主沟交叉处有毛孔，干燥处有翘起的角质鳞片。
+- 鳞屑（4 × 4 毫米）：斑块上的银白鳞屑，碎成翘起的薄片，有裂缝、层叠台阶和脱落后的小坑。另出一张覆盖度，让网页在斑块边缘把鳞屑减薄。
+- 切面（沿切口 4 毫米，向下 1.8 毫米，只沿切口重复）：按到局部皮肤表面的深度排出角质层薄片、活性表皮细胞和色素基底层、表皮突和真皮乳头、乳头层细纤维、网状层胶原束和少量血管。层厚取自 `params.json`。
+
+`bake_textures.py` 把每张图用 Cycles 烘焙两次，一次颜色，一次（粗糙度、高度、覆盖度），法线由高度差分得到：
+
+```bash
+python blender/scripts/bake_textures.py                         # 全尺寸，CPU 上约两分钟
+TEXTURES_PREVIEW=1 python blender/scripts/bake_textures.py      # 256 像素预览，写到 /tmp/tissue-preview
+TEXTURES_ONLY=section python blender/scripts/bake_textures.py   # 只烘一组，清单里其他组保留
+```
+
+颜色图 alpha 存粗糙度，法线图（OpenGL 方向）alpha 存鳞屑覆盖度。清单 `shared/tissue_textures.json` 记录每块的毫米尺寸、`params.json` 哈希和 `tissue.LOOK`：切面按深度变暗的程度、斑块边缘的红晕、鳞屑减薄的位置、顶面和切面的过渡。网页着色器和 `tissue.skin_material()` 都读这组值，所以网页和静帧的皮肤一致。
+
+网页不用 UV：朝上的面按模型平面坐标取表面和鳞屑，其他面是切口，按沿切口的坐标和每个顶点的「表面以下深度」取切面。`build_skin.py` 给每层写 `skin_depth` 属性，静帧的材质读它；网页在加载时自己算。改了层厚要重新烘焙切面，`npm run check` 会比对哈希。
+
 ## 形状键
 
 形状键的基形取每个范围的最小值。`length` 键是最长的针，`tip` 键是最钝的针尖。权重 = (目标值 − 最小值) / (最大值 − 最小值)。导出时的默认权重对应 `params.json` 里的 `value`。
 
 ## 手工雕刻的文件
 
-手工雕刻的 `.blend` 放在 `blender/` 下，由 Git LFS 管理。网页不直接读 `.blend`。GitHub Pages 不提供 LFS 文件，所以导出的 `.glb` 和静帧按普通文件提交。
+皮肤和鳞屑改成了程序化贴图，目前没有手工雕刻的文件。以后如果有，`.blend` 放在 `blender/` 下，由 Git LFS 管理。网页不直接读 `.blend`。GitHub Pages 不提供 LFS 文件，所以导出的 `.glb`、贴图和静帧按普通文件提交。
 
 ## 静帧里的取值
 

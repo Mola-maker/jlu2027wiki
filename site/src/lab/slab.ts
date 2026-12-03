@@ -86,9 +86,11 @@ export class Slab {
 
   /**
    * Moves the vertices onto the `top` and `bottom` fields. With `shadeTop`, normals come from that
-   * field instead, so a relief can show in the lighting without moving the surface.
+   * field instead, so a relief can show in the lighting without moving the surface. With `surface`,
+   * each vertex's depth below that field goes into the `skinDepth` attribute the tissue textures read.
    */
-  update(topFn: HeightFn, bottomFn: HeightFn, shadeTop?: HeightFn): void {
+  update(topFn: HeightFn, bottomFn: HeightFn, options: { shadeTop?: HeightFn; surface?: HeightFn } = {}): void {
+    const { shadeTop, surface } = options;
     const fill = (topField: HeightFn) => {
       for (let v = 0; v < this.onTop.length; v++) {
         const x = this.plane[2 * v]!;
@@ -102,6 +104,17 @@ export class Slab {
     this.geometry.computeVertexNormals();
     if (shadeTop) fill(topFn);
     this.geometry.getAttribute("position").needsUpdate = true;
+    if (surface) {
+      let depth = this.geometry.getAttribute("skinDepth") as BufferAttribute | undefined;
+      if (!depth) {
+        depth = new BufferAttribute(new Float32Array(this.onTop.length), 1);
+        this.geometry.setAttribute("skinDepth", depth);
+      }
+      for (let v = 0; v < this.onTop.length; v++) {
+        depth.array[v] = surface(this.plane[2 * v]!, this.plane[2 * v + 1]!) - this.positions[3 * v + 1]!;
+      }
+      depth.needsUpdate = true;
+    }
     this.geometry.computeBoundingSphere();
   }
 

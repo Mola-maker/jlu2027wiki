@@ -171,7 +171,7 @@ def half_plate(name, top, bottom, x_range, y_max, resolution=(48, 2)):
 
 def shot_s1(params):
     """Cross-section through the plaque centre with ointment on top."""
-    build_skin.build_skin(params, width=9.0, depth=9.0, half=True, resolution=200)
+    build_skin.build_skin(params, width=9.0, depth=9.0, half=True, resolution=200, textured=True)
     build_skin.build_ointment(params, half=True)
     radius = common.mm(params, "plaque.radius_um")
     focus = (radius * 0.45, 0.0, -0.35)
@@ -181,7 +181,7 @@ def shot_s1(params):
 
 def shot_s2(params):
     """A patch hovering above flat skin."""
-    build_skin.build_skin(params, width=16.0, depth=16.0, plaque=False, resolution=8)
+    build_skin.build_skin(params, width=16.0, depth=16.0, plaque=False, resolution=8, textured=True)
     needles = build_needles.build_needles(params)
     hide(*needles.values())
     backing, _ = flat_patch(params, needles["needle_solid"], z_base=1.5)
@@ -192,7 +192,7 @@ def shot_s2(params):
 
 def shot_s3(params):
     """Cut-away views of the four types, inserted into a skin cross-section."""
-    build_skin.build_skin(params, width=4.6, depth=3.0, half=True, plaque=False, resolution=80)
+    build_skin.build_skin(params, width=4.6, depth=3.0, half=True, plaque=False, resolution=80, textured=True)
     needles = build_needles.build_needles(params, sweep=math.pi, start=0.0)
     hide(*needles.values())
     section = section_material()
@@ -229,7 +229,7 @@ def shot_s4(params):
     Uses the shortest needle and a 0.9 mm pitch, both inside their ranges in params.json, so the
     patch is wider than the plaque's crown and its outer needles hang over the falling edge.
     """
-    build_skin.build_skin(params, width=10.0, depth=8.0, half=True, resolution=200)
+    build_skin.build_skin(params, width=10.0, depth=8.0, half=True, resolution=200, textured=True)
     full = build_needles.build_needles(params)
     half = build_needles.build_needles(params, sweep=math.pi)
     hide(*full.values(), *half.values())
@@ -275,7 +275,7 @@ def shot_s5(params):
 
     for side, cx in (("rigid", -offset), ("flexible", offset)):
         skin = build_skin.build_skin(
-            params, width=5.0, depth=6.0, half=True, surface=lambda x, y: arc(x), floor=-3.0, resolution=120, prefix=f"skin_{side}"
+            params, width=5.0, depth=6.0, half=True, surface=lambda x, y: arc(x), floor=-3.0, resolution=120, prefix=f"skin_{side}", textured=True
         )
         for obj in skin.values():
             obj.location.x = cx

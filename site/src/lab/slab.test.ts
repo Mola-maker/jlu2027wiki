@@ -37,11 +37,27 @@ describe("Slab", () => {
     slab.update(
       () => 0,
       () => -1,
-      (x) => x,
+      { shadeTop: (x) => x },
     );
     const geometry = slab.mesh.geometry;
     expect(geometry.getAttribute("position").getY(4)).toBeCloseTo(0, 6);
     expect(geometry.getAttribute("normal").getX(4)).toBeLessThan(-0.5);
+  });
+
+  it("writes each vertex's depth below the skin surface", () => {
+    const slab = new Slab(0, 1, 0, 1, 2, 2, new MeshBasicMaterial(), { top: false, bottom: true });
+    slab.update(
+      (x) => 0.2 + x,
+      () => -1,
+      { surface: (x) => 0.3 + x },
+    );
+    const geometry = slab.mesh.geometry;
+    const depth = geometry.getAttribute("skinDepth");
+    const pos = geometry.getAttribute("position");
+    for (let v = 0; v < pos.count; v++) {
+      const expected = pos.getY(v) < -0.5 ? 1.3 + pos.getX(v) : 0.1;
+      expect(depth.getX(v)).toBeCloseTo(expected, 5);
+    }
   });
 });
 

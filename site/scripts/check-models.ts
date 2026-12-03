@@ -14,6 +14,16 @@ for (const name of models) {
   else if (hash !== expected) errors.push(`${name}: exported from an older shared/params.json; run blender/scripts/export.py again`);
 }
 
+// The section texture's layer bands come from the layer thicknesses in params.json.
+const tissue = JSON.parse(readFileSync(join(repoRoot, "shared", "tissue_textures.json"), "utf8")) as { paramsHash?: string; tiles: Record<string, unknown> };
+if (tissue.paramsHash !== expected) errors.push("shared/tissue_textures.json: baked from an older shared/params.json; run blender/scripts/bake_textures.py again");
+for (const name of Object.keys(tissue.tiles)) {
+  for (const kind of ["color", "normal"]) {
+    const file = `textures/${name}-${kind}.webp`;
+    if (!existsSync(join(siteRoot, "public", file))) errors.push(`${file}: missing; run blender/scripts/bake_textures.py`);
+  }
+}
+
 for (const error of errors) console.error(`error: ${error}`);
 if (errors.length > 0) process.exit(1);
-console.log(`model check passed: ${models.length} model(s) match shared/params.json`);
+console.log(`model check passed: ${models.length} model(s) and the tissue textures match shared/params.json`);

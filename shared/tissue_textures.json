@@ -1,0 +1,53 @@
+{
+  "about": "The baked skin textures: tile sizes in millimetres, and how to lay them on the skin (tissue.LOOK). Written by blender/scripts/bake_textures.py.",
+  "paramsHash": "89de78a7a34d31ee9dc391ce024fafcc8f249cd524e27579ba9b29ae9c8457ca",
+  "look": {
+    "shade": {
+      "falloff": 0.7,
+      "strength": 0.5
+    },
+    "erythema": [
+      1.0,
+      0.8,
+      0.8
+    ],
+    "rim": [
+      0.94,
+      1.01
+    ],
+    "scaleFade": [
+      0.7,
+      0.93
+    ],
+    "topBlend": [
+      0.35,
+      0.65
+    ]
+  },
+  "tiles": {
+    "surface": {
+      "width": 4.0,
+      "height": 4.0,
+      "pixels": [
+        2048,
+        2048
+      ]
+    },
+    "plaque": {
+      "width": 4.0,
+      "height": 4.0,
+      "pixels": [
+        1024,
+        1024
+      ]
+    },
+    "section": {
+      "width": 4.0,
+      "height": 1.8,
+      "pixels": [
+        2048,
+        1024
+      ]
+    }
+  }
+}

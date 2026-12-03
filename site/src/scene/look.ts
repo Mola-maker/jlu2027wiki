@@ -31,11 +31,8 @@ export const LIGHT = {
   environment: 0.85,
 };
 
-/** Base colours, linear workflow; the cut faces get darker with depth (see `addDepthShade`). */
+/** Base colours, linear workflow. The skin has none: its colour is in the baked textures (tissue.ts). */
 export const PALETTE = {
-  skinSurface: new Color(0xcaa38e),
-  viableEpidermis: new Color(0xe2b6a4),
-  dermis: new Color(0xbf8582),
   backing: new Color(0xe6e8ec),
   film: new Color(0xd3e6f5),
   polymer: new Color(0xe8f4ff),
@@ -118,76 +115,6 @@ gl_FragColor.a *= 1.0 - smoothstep(floorFade.x, floorFade.y, floorDistance);`,
   return floor;
 }
 
-export interface DepthShade {
-  /** Height of the skin surface, mm. */
-  top: number;
-  /** Depth, mm, over which the light falls to about a third of the way to `strength`. */
-  falloff: number;
-  /** How dark the deepest tissue gets, 0 (no change) to 1 (black). */
-  strength: number;
-  /** Amplitude of the fibrous mottling, 0 for none. */
-  grain?: number;
-}
-
-/** How the light dies away in each cut tissue layer; `top` is the skin surface of the scene. */
-export const TISSUE_SHADE = {
-  viableEpidermis: { falloff: 0.55, strength: 0.3, grain: 0.05 },
-  dermis: { falloff: 0.55, strength: 0.74, grain: 0.14 },
-} satisfies Record<string, Omit<DepthShade, "top">>;
-
-/**
- * Lets the light die away below the skin surface, as it does in a lit specimen, and adds a faint
- * layered grain so a cut face reads as tissue rather than painted plastic. Returns the (top,
- * falloff) pair the shader reads; set it again when the block changes.
- */
-export function addDepthShade(material: MeshStandardMaterial, shade: DepthShade): Vector2 {
-  const range = new Vector2(shade.top, shade.falloff);
-  const grain = shade.grain ?? 0;
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.shadeRange = { value: range };
-    shader.uniforms.shadeStrength = { value: shade.strength };
-    shader.uniforms.shadeGrain = { value: grain };
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vShadeP;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvShadeP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-varying vec3 vShadeP;
-uniform vec2 shadeRange;
-uniform float shadeStrength;
-uniform float shadeGrain;
-float shadeHash(vec3 p) {
-  p = fract(p * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-float shadeNoise(vec3 x) {
-  vec3 i = floor(x);
-  vec3 f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(shadeHash(i), shadeHash(i + vec3(1, 0, 0)), f.x), mix(shadeHash(i + vec3(0, 1, 0)), shadeHash(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(shadeHash(i + vec3(0, 0, 1)), shadeHash(i + vec3(1, 0, 1)), f.x), mix(shadeHash(i + vec3(0, 1, 1)), shadeHash(i + vec3(1, 1, 1)), f.x), f.y),
-    f.z);
-}`,
-      )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-float shadeDepth = max(shadeRange.x - vShadeP.y, 0.0);
-diffuseColor.rgb *= mix(1.0 - shadeStrength, 1.0, exp(-shadeDepth / shadeRange.y));
-// Stretched across the section so the grain lies in sheets, like collagen bundles.
-vec3 shadeFibre = vShadeP * vec3(4.0, 26.0, 4.0);
-float shadeMottle = 0.65 * shadeNoise(shadeFibre) + 0.35 * shadeNoise(shadeFibre * 2.7 + 11.0);
-diffuseColor.rgb *= 1.0 + shadeGrain * (shadeMottle - 0.5);`,
-      );
-  };
-  material.customProgramCacheKey = () => `look-depth-${shade.strength}-${grain}`;
-  return range;
-}
-
 export type Role =
   | "skinSurface"
   | "viableEpidermis"
@@ -211,17 +138,14 @@ export function lookMaterial(role: Role): MeshPhysicalMaterial {
     case "skinSurface":
       // Sheen gives skin its velvet edge light; a faint clearcoat is the sebum gloss.
       Object.assign(m, { roughness: 0.55, sheen: 0.35, sheenRoughness: 0.5, clearcoat: 0.1, clearcoatRoughness: 0.45, specularIntensity: 0.35 });
-      m.color.copy(PALETTE.skinSurface);
       m.sheenColor.set(0xffcbb4);
       break;
     case "viableEpidermis":
       Object.assign(m, { roughness: 0.6, sheen: 0.3, sheenRoughness: 0.6, specularIntensity: 0.3 });
-      m.color.copy(PALETTE.viableEpidermis);
       m.sheenColor.set(0xffb3a0);
       break;
     case "dermis":
       Object.assign(m, { roughness: 0.68, sheen: 0.25, sheenRoughness: 0.7, specularIntensity: 0.25 });
-      m.color.copy(PALETTE.dermis);
       m.sheenColor.set(0xe88d8d);
       break;
     case "backing":

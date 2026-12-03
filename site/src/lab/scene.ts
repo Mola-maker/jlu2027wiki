@@ -26,10 +26,10 @@ import { surfaceHeight } from "../physics/surface";
 import { wrinkleLift } from "../physics/wrinkle";
 import type { Region } from "../scene/fit";
 import type { Tier } from "../scene/governor";
-import { PALETTE, Rig, TISSUE_SHADE, addDepthShade, createFloor, disposeTree, lookMaterial, type Role } from "../scene/look";
-import { SKIN_RELIEF, addSkinRelief } from "../scene/relief";
+import { PALETTE, Rig, createFloor, disposeTree, lookMaterial, type Role } from "../scene/look";
 import { cameraPosition, lensFov, type CameraPose } from "../scene/shots";
 import type { View } from "../scene/stage";
+import { NO_PLAQUE, addTissue, type TissueControls, type TissueTextures } from "../scene/tissue";
 import { Slab, blurGrid, gridField, type HeightFn } from "./slab";
 
 const ACCENT = PALETTE.accent;
@@ -140,7 +140,7 @@ export class BenchScene implements View {
 
   private readonly patch = new Group();
   private readonly skinMaterials: MeshStandardMaterial[];
-  private readonly shadeRanges: Vector2[];
+  private readonly tissue: TissueControls;
   private readonly rigidMaterial = lookMaterial("backing");
   private readonly filmMaterial = lookMaterial("film");
   private readonly floorMesh: Mesh;
@@ -172,18 +172,19 @@ export class BenchScene implements View {
   private preset: Preset = "overview";
   private orbit = { yaw: 0, pitch: 0, zoom: 1 };
 
-  static async create(environment: Texture, base: string): Promise<BenchScene> {
-    const gltf = await new GLTFLoader().loadAsync(`${base}models/needles.glb`);
+  static async create(environment: Texture, base: string, tissue: Promise<TissueTextures>): Promise<BenchScene> {
+    const [gltf, textures] = await Promise.all([new GLTFLoader().loadAsync(`${base}models/needles.glb`), tissue]);
     const templates = new Map<string, Mesh>();
     gltf.scene.traverse((object) => {
       if ((object as Mesh).isMesh) templates.set(object.name, object as Mesh);
     });
-    return new BenchScene(environment, templates);
+    return new BenchScene(environment, templates, textures);
   }
 
   private constructor(
     environment: Texture,
     private readonly templates: Map<string, Mesh>,
+    textures: TissueTextures,
   ) {
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.85;
@@ -193,18 +194,14 @@ export class BenchScene implements View {
     this.scene.add(this.floorMesh);
 
     const sc = lookMaterial("skinSurface");
-    // The heat map paints the surface through vertex colours, so the material itself stays white.
-    sc.color.set(0xffffff);
+    // The heat map covers the surface through vertex colours; see addTissue.
     sc.vertexColors = true;
-    sc.side = DoubleSide;
-    addSkinRelief(sc, { ...SKIN_RELIEF, plaqueRadius: mm(value("plaque.radius_um")) });
+    this.tissue = addTissue(sc, textures, "surface", NO_PLAQUE);
     const ve = lookMaterial("viableEpidermis");
     const dermis = lookMaterial("dermis");
-    this.shadeRanges = [
-      addDepthShade(ve, { ...TISSUE_SHADE.viableEpidermis, top: 0.4 }),
-      addDepthShade(dermis, { ...TISSUE_SHADE.dermis, top: 0.4 }),
-    ];
-    for (const m of [ve, dermis]) m.side = DoubleSide;
+    addTissue(ve, textures, "viableEpidermis");
+    addTissue(dermis, textures, "dermis");
+    for (const m of [sc, ve, dermis]) m.side = DoubleSide;
     this.skinMaterials = [sc, ve, dermis];
     for (const type of NEEDLE_TYPES) this.sets.set(type, this.needleSet(`needle_${type}`));
     this.shell = this.needleSet("needle_coated_coating");
@@ -283,8 +280,15 @@ export class BenchScene implements View {
 
   setHeatmap(on: boolean): void {
     this.heatmap = on;
+    this.setFilmOpacity();
     this.paintSkin();
     this.dirty = true;
+  }
+
+  /** A thicker flexible backing is less see-through; with the heat map on, it fades so the contact under it shows. */
+  private setFilmOpacity(): void {
+    const thickness = this.cfg?.backing.thickness ?? 0;
+    this.filmMaterial.opacity = this.heatmap ? 0.25 : 0.42 + 0.45 * Math.min(1, thickness / 0.6);
   }
 
   /** Shows delivery at the given state, or the plain press with null. */
@@ -435,8 +439,8 @@ export class BenchScene implements View {
     for (let x = -BLOCK; x <= BLOCK; x += 0.25) for (let y = -BLOCK; y <= BLOCK; y += 0.25) lowest = Math.min(lowest, surfaceHeight(cfg.site, x, y));
     this.floor = lowest - mm(value("skin.stratum_corneum_um") + value("skin.viable_epidermis_um") + value("skin.dermis_um"));
     this.floorMesh.position.y = this.floor - 0.002;
-    const highest = Math.max(surfaceHeight(cfg.site, 0, 0), 0);
-    for (const range of this.shadeRanges) range.x = highest;
+    const site = cfg.site;
+    this.tissue.plaque.set(site.offsetX, site.offsetY, site.kind === "plaque" ? site.plaqueRadius : 0);
     const nx = Math.round((2 * BLOCK) / SKIN_STEP);
     const [sc, ve, dermis] = this.skinMaterials as [MeshStandardMaterial, MeshStandardMaterial, MeshStandardMaterial];
     this.skin = [];
@@ -469,8 +473,7 @@ export class BenchScene implements View {
     const d = (cfg.rows - 1) * cfg.pitch + 2 * cfg.margin;
     const rigid = cfg.backing.rigid;
     const material = rigid ? this.rigidMaterial : this.filmMaterial;
-    // A thicker flexible backing is less see-through.
-    if (!rigid) this.filmMaterial.opacity = 0.42 + 0.45 * Math.min(1, cfg.backing.thickness / 0.6);
+    this.setFilmOpacity();
     const nx = Math.max(8, Math.round(w / BACKING_STEP));
     const halves = [
       [-d / 2, this.cutY],
@@ -536,7 +539,8 @@ export class BenchScene implements View {
       underside: gridField(result.heights, nx, ny, x0, h),
       wrinkle: result.wrinkle.active && !cfg.backing.rigid ? (x, y) => wrinkleLift(result.wrinkle, x, y) : null,
       dent,
-      pressure: (x, y) => exact(x, y) * foundation * 1000,
+      // Only the solver's grid is in contact; clamping the lookup past it would smear its edge outwards.
+      pressure: (x, y) => (x < x0 || x > x1 || y < x0 || y > y1 ? 0 : exact(x, y) * foundation * 1000),
     };
   }
 
@@ -596,14 +600,16 @@ export class BenchScene implements View {
     const top: HeightFn = (x, y) => surfaceHeight(cfg.site, x, y) - dent(x, y);
     for (let half = 0; half < 2; half++) {
       const [scSlab, veSlab, dermisSlab] = this.skin.slice(half * 3, half * 3 + 3);
-      scSlab!.update(top, (x, y) => top(x, y) - sc);
+      scSlab!.update(top, (x, y) => top(x, y) - sc, { surface: top });
       veSlab!.update(
         (x, y) => top(x, y) - sc,
         (x, y) => top(x, y) - sc - ve,
+        { surface: top },
       );
       dermisSlab!.update(
         (x, y) => top(x, y) - sc - ve,
         () => this.floor,
+        { surface: top },
       );
     }
     this.paintSkin();
@@ -616,7 +622,7 @@ export class BenchScene implements View {
       slab.update(
         (x, y) => bottom(x, y) + thickness,
         bottom,
-        this.flatWrinkles && wrinkle ? (x, y) => wrinkled(x, y) + thickness : undefined,
+        { shadeTop: this.flatWrinkles && wrinkle ? (x, y) => wrinkled(x, y) + thickness : undefined },
       );
     }
     this.patch.position.y = this.type === "solid" && this.delivery ? REMOVED_HEIGHT + cfg.needle.length : 0;
@@ -632,19 +638,17 @@ export class BenchScene implements View {
   private paintSkin(): void {
     const pressure = this.heatmap ? this.pose.pressure : null;
     const peak = this.pose.result?.peakSkinPressure ?? 0;
-    const skin = PALETTE.skinSurface;
-    const base: [number, number, number] = [skin.r, skin.g, skin.b];
     const heat = new Color();
     const out: [number, number, number] = [0, 0, 0];
+    // White leaves the skin's texture; the tissue shader puts any other colour in its place.
     for (const slab of [this.skin[0], this.skin[3]]) {
       slab?.paint((x, y) => {
         const v = pressure && peak > 0 ? Math.min(1, pressure(x, y) / peak) : 0;
-        if (v <= 0.002) return base;
+        if (v <= 0.002) return null;
         heat.copy(HEAT_LOW).lerp(HEAT_HIGH, v);
-        const mix = 0.35 + 0.6 * v;
-        out[0] = base[0] + (heat.r - base[0]) * mix;
-        out[1] = base[1] + (heat.g - base[1]) * mix;
-        out[2] = base[2] + (heat.b - base[2]) * mix;
+        out[0] = heat.r;
+        out[1] = heat.g;
+        out[2] = heat.b;
         return out;
       });
     }

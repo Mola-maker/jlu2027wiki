@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import common  # noqa: E402
+import tissue  # noqa: E402
 
 LAYER_GAP = 0.0002
 
@@ -33,21 +34,40 @@ def plaque_height(params, rho, height=None, radius=None):
 
 
 def build_skin(
-    params, width=12.0, depth=12.0, half=False, plaque=True, surface=None, floor=None, resolution=96, prefix="skin"
+    params,
+    width=12.0,
+    depth=12.0,
+    half=False,
+    plaque=True,
+    surface=None,
+    floor=None,
+    resolution=96,
+    prefix="skin",
+    textured=False,
 ):
     """Three stacked layers that follow the surface; the dermis has a flat bottom.
 
     With `half`, only y >= 0 is built so the face at y = 0 is a cut through the plaque centre.
     `surface(x, y)` overrides the plaque, for the curved test surfaces; give such a surface a
-    `floor` below its lowest point.
+    `floor` below its lowest point. With `textured`, the layers take the tissue materials of
+    tissue.py instead of plain colours, for renders. Every layer carries a `skin_depth` point
+    attribute, its depth below the local surface, which those materials read.
     """
     sc = common.mm(params, "skin.stratum_corneum_um")
     ve = common.mm(params, "skin.viable_epidermis_um")
     dermis = common.mm(params, "skin.dermis_um")
+    spot = (0.0, 0.0, common.mm(params, "plaque.radius_um")) if plaque and surface is None else None
     if surface is None:
         surface = (lambda x, y: plaque_height(params, math.hypot(x, y))) if plaque else (lambda x, y: 0.0)
     floor = -(sc + ve + dermis) if floor is None else floor
     mats = skin_materials()
+    if textured:
+        cut = tissue.skin_material(f"{prefix}_tissue_cut", "cut", sc, ve)
+        mats.update(
+            stratum_corneum=tissue.skin_material(f"{prefix}_tissue_top", "top", sc, ve, spot),
+            viable_epidermis=cut,
+            dermis=cut,
+        )
     x_range = (-width / 2, width / 2)
     y_range = (0.0, depth / 2) if half else (-depth / 2, depth / 2)
     res = (resolution, resolution // 2 if half else resolution)
@@ -60,6 +80,8 @@ def build_skin(
     objects = {}
     for name, top, bottom in layers:
         mesh = common.solid_between(f"{prefix}_{name}", top, bottom, x_range, y_range, res)
+        below = mesh.attributes.new("skin_depth", "FLOAT", "POINT")
+        below.data.foreach_set("value", [surface(v.co.x, v.co.y) - v.co.z for v in mesh.vertices])
         obj = common.new_object(f"{prefix}_{name}", mesh, mats[name])
         common.shade_smooth(obj, 30.0)
         objects[obj.name] = obj

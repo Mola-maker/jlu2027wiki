@@ -6,6 +6,7 @@ import type { Region } from "./fit";
 import { Stage } from "./stage";
 import { StoryView } from "./story";
 import { STAGE } from "./strings";
+import { loadTissue } from "./tissue";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -56,7 +57,8 @@ export class L1 {
     const stage = new Stage(onFallback);
     stage.tag.textContent = STAGE.loading[lang];
     try {
-      const story = await StoryView.load(`${base}models/story.glb`, stage.environment, stage.overlay, lang);
+      const tissue = loadTissue(base, stage.renderer);
+      const story = await StoryView.load(`${base}models/story.glb`, stage.environment, tissue, stage.overlay, lang);
       const l1 = new L1(stage, story, lang);
       l1.bind(lang);
       stage.setView(story);
