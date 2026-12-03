@@ -44,6 +44,9 @@ LOOK = {
     "scaleFade": [0.7, 0.93],
     # The range of a face normal's up component over which a cut face turns into the top.
     "topBlend": [0.35, 0.65],
+    # Below this depth (mm) the reticular dermis looks the same all the way down, so a cut deeper
+    # than the section tile repeats that band mirrored instead of smearing its last row.
+    "foldFrom": 0.6,
 }
 
 
@@ -445,7 +448,9 @@ def skin_material(name, layer, sc, ve, spot=None):
     x, y, _ = g.split(g.out(g.node("ShaderNodeTexCoord"), "Object", ("VECTOR",)))
     nx, ny, nz = g.split(g.out(g.node("ShaderNodeNewGeometry"), "Normal", ("VECTOR",)))
     attribute = g.node("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="skin_depth")
-    depth = g.math("MINIMUM", g.math("MAXIMUM", g.out(attribute, "Factor", ("VALUE",)), 0.0), SECTION_DEPTH)
+    below = g.math("MAXIMUM", g.out(attribute, "Factor", ("VALUE",)), 0.0)
+    fold = LOOK["foldFrom"]
+    depth = g.add(g.math("MINIMUM", below, fold), g.math("PINGPONG", g.math("MAXIMUM", g.sub(below, fold), 0.0), SECTION_DEPTH - fold))
 
     # Along the cut: x on the faces that look along y, y on the side faces.
     side = g.math("GREATER_THAN", g.math("ABSOLUTE", nx), g.math("ABSOLUTE", ny))

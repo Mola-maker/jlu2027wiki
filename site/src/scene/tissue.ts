@@ -110,6 +110,7 @@ export function addTissue(material: MeshStandardMaterial, textures: TissueTextur
       tissueRim: { value: [...LOOK.rim] },
       tissueScaleFade: { value: [...LOOK.scaleFade] },
       tissueTopBlend: { value: [...LOOK.topBlend] },
+      tissueFoldFrom: { value: LOOK.foldFrom },
     });
     if (layer === "surface") shader.defines = { ...shader.defines, TISSUE_TOP: "" };
     shader.vertexShader = shader.vertexShader
@@ -153,6 +154,7 @@ uniform vec2 tissueShade;
 uniform vec2 tissueRim;
 uniform vec2 tissueScaleFade;
 uniform vec2 tissueTopBlend;
+uniform float tissueFoldFrom;
 varying vec3 vTissueP;
 varying vec3 vTissueN;
 varying float vTissueDepth;
@@ -178,7 +180,11 @@ vec3 tissueAxis = normalize(vTissueN);
 // Along the cut: model x on the front and back faces, model y on the side faces.
 float tissueAlong = abs(tissueAxis.z) >= abs(tissueAxis.x) ? vTissueP.x : -vTissueP.z;
 float tissueDepth = max(vTissueDepth, 0.0);
-vec2 tissueUv = vec2(tissueAlong / tissueTiles.z, 1.0 - min(tissueDepth / tissueTiles.w, 1.0));
+// Deeper than the tile, the band below tissueFoldFrom repeats mirrored.
+float tissueSpan = tissueTiles.w - tissueFoldFrom;
+float tissueFolded = mod(max(tissueDepth - tissueFoldFrom, 0.0), 2.0 * tissueSpan);
+tissueFolded = min(tissueDepth, tissueFoldFrom) + tissueSpan - abs(tissueFolded - tissueSpan);
+vec2 tissueUv = vec2(tissueAlong / tissueTiles.z, 1.0 - tissueFolded / tissueTiles.w);
 vec4 tissueSample = texture2D(tissueSection, tissueUv);
 vec3 tissueMapN = texture2D(tissueSectionNormal, tissueUv).xyz * 2.0 - 1.0;
 vec3 tissueColor = tissueSample.rgb * mix(1.0 - tissueShade.y, 1.0, exp(-tissueDepth / tissueShade.x));
