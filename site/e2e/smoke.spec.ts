@@ -66,7 +66,8 @@ test("switches language and remembers the choice", async ({ page }) => {
 
 test("marks the section in view in the side navigation", async ({ page }) => {
   await page.goto("./");
-  await page.locator("section#fit").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  // Instant: the 3D layer refreshes its scroll triggers when it finishes loading, which stops a smooth scroll short.
+  await page.locator("section#fit").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await expect(page.locator('.progress a[data-section="fit"]')).toHaveAttribute("aria-current", "location");
 });
 
