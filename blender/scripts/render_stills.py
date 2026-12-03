@@ -21,6 +21,7 @@ from mathutils import Vector  # noqa: E402
 import build_needles  # noqa: E402
 import build_skin  # noqa: E402
 import common  # noqa: E402
+import finish  # noqa: E402
 
 WIDTH, HEIGHT = 1280, 720
 SAMPLES = 96
@@ -145,8 +146,8 @@ def set_needle_length(obj, params, length):
 
 
 def section_material():
-    """Cut faces of steel read as black against the dark world, so cut-aways use a satin grey."""
-    return common.material("steel_section", (0.72, 0.73, 0.75), metallic=0.35, roughness=0.32)
+    """Cut faces of steel read as black against the dark world, so a cut-away's face is satin."""
+    return finish.needle_material("steel_section", "steel", (0.72, 0.73, 0.75), metallic=1.0, cut_metallic=0.35)
 
 
 def cut_row(needles_full, needles_half, name, positions, length, surface, accent, section):
@@ -182,7 +183,7 @@ def shot_s1(params):
 def shot_s2(params):
     """A patch hovering above flat skin."""
     build_skin.build_skin(params, width=16.0, depth=16.0, plaque=False, resolution=8, textured=True)
-    needles = build_needles.build_needles(params)
+    needles = build_needles.build_needles(params, textured=True)
     hide(*needles.values())
     backing, _ = flat_patch(params, needles["needle_solid"], z_base=1.5)
     backing.rotation_euler = (math.radians(6), math.radians(-4), math.radians(8))
@@ -193,14 +194,14 @@ def shot_s2(params):
 def shot_s3(params):
     """Cut-away views of the four types, inserted into a skin cross-section."""
     build_skin.build_skin(params, width=4.6, depth=3.0, half=True, plaque=False, resolution=80, textured=True)
-    needles = build_needles.build_needles(params, sweep=math.pi, start=0.0)
+    needles = build_needles.build_needles(params, sweep=math.pi, start=0.0, textured=True)
     hide(*needles.values())
     section = section_material()
     length = common.mm(params, "needle.length_um")
     base = length * 0.03
     pitch = 1.05
     fluid = common.material("hollow_fluid", (0.3, 0.55, 0.85), roughness=0.05, transmission=0.4, alpha=0.9)
-    coating = common.material("coating_section", (0.25, 0.48, 0.78), roughness=0.3)
+    coating = finish.needle_material("coating_section", "coating", (0.25, 0.48, 0.78))
     for i, kind in enumerate(("solid", "coated", "dissolving", "hollow")):
         x = (i - 1.5) * pitch
         # The half-needles span y >= 0; turning about y points them down and keeps the cut at y = 0.
@@ -230,8 +231,8 @@ def shot_s4(params):
     patch is wider than the plaque's crown and its outer needles hang over the falling edge.
     """
     build_skin.build_skin(params, width=10.0, depth=8.0, half=True, resolution=200, textured=True)
-    full = build_needles.build_needles(params)
-    half = build_needles.build_needles(params, sweep=math.pi)
+    full = build_needles.build_needles(params, textured=True)
+    half = build_needles.build_needles(params, sweep=math.pi, textured=True)
     hide(*full.values(), *half.values())
     length = common.mm(params, "needle.length_um", "min")
     for obj in (full["needle_solid"], half["needle_solid"]):
@@ -262,8 +263,8 @@ def shot_s5(params):
     margin = common.mm(params, "backing.margin_um")
     accent = common.material("accent", ACCENT, roughness=0.35)
     section = section_material()
-    full = build_needles.build_needles(params)
-    half = build_needles.build_needles(params, sweep=math.pi)
+    full = build_needles.build_needles(params, textured=True)
+    half = build_needles.build_needles(params, sweep=math.pi, textured=True)
     hide(*full.values(), *half.values())
     cols, rows = 8, 3
     xs = [(c - (cols - 1) / 2) * pitch for c in range(cols)]

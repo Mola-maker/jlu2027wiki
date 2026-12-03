@@ -32,6 +32,7 @@ import { spreadLabels } from "./labels";
 import { cameraPosition, lensFov, parseShots, sampleShot } from "./shots";
 import type { View } from "./stage";
 import { STAGE } from "./strings";
+import { addFinish, fitNeedleAxis, type NeedleFinishes } from "./finish";
 import { addTissue, setSkinDepth, type TissueTextures } from "./tissue";
 
 const SHOTS = parseShots(shotFile);
@@ -140,6 +141,8 @@ class FlexNeedles {
   }
 }
 
+const S3_NEEDLES = new Set(["s3_solid", "s3_coated", "s3_coating", "s3_dissolving", "s3_hollow"]);
+
 /** The scroll storyboard: one clip per section, scrubbed by the controller. */
 export class StoryView implements View {
   readonly scene = new Scene();
@@ -163,9 +166,16 @@ export class StoryView implements View {
   private wanted = { clip: "s1", progress: 0 };
   private applied = { clip: "", progress: -1 };
 
-  static async load(url: string, environment: Texture, tissue: Promise<TissueTextures>, overlay: HTMLElement, lang: Lang): Promise<StoryView> {
-    const [gltf, textures] = await Promise.all([new GLTFLoader().loadAsync(url), tissue]);
-    return new StoryView(gltf.scene, gltf.animations, gltf.asset.extras as StoryExtras, environment, textures, overlay, lang);
+  static async load(
+    url: string,
+    environment: Texture,
+    tissue: Promise<TissueTextures>,
+    finishes: Promise<NeedleFinishes>,
+    overlay: HTMLElement,
+    lang: Lang,
+  ): Promise<StoryView> {
+    const [gltf, textures, needleFinishes] = await Promise.all([new GLTFLoader().loadAsync(url), tissue, finishes]);
+    return new StoryView(gltf.scene, gltf.animations, gltf.asset.extras as StoryExtras, environment, textures, needleFinishes, overlay, lang);
   }
 
   private constructor(
@@ -174,6 +184,7 @@ export class StoryView implements View {
     extras: StoryExtras,
     environment: Texture,
     tissue: TissueTextures,
+    finishes: NeedleFinishes,
     overlay: HTMLElement,
     lang: Lang,
   ) {
@@ -209,6 +220,9 @@ export class StoryView implements View {
       if (mesh.name.startsWith("skin_")) skinBox.expandByObject(mesh);
       if (mesh.name.startsWith("skin_")) setSkinDepth(mesh.geometry, plaqueSkin);
       if (mesh.name.startsWith("s3_skin_")) setSkinDepth(mesh.geometry, () => 0);
+      // Templates stand tip down; section 3's needles are all cut in half.
+      if (mesh.name.startsWith("tpl_")) fitNeedleAxis(mesh.geometry, mesh.name.endsWith("_half"));
+      if (S3_NEEDLES.has(mesh.name)) fitNeedleAxis(mesh.geometry, true);
       if (mesh.name.startsWith("idea_")) {
         mesh.material = wire;
         mesh.castShadow = false;
@@ -221,6 +235,10 @@ export class StoryView implements View {
     addTissue(dressed("skinSurface"), tissue, "surface", { x: 0, y: 0, radius: plaque.radius });
     addTissue(dressed("viableEpidermis"), tissue, "viableEpidermis");
     addTissue(dressed("dermis"), tissue, "dermis");
+    addFinish(dressed("polymer"), finishes, "polymer");
+    addFinish(dressed("polymerSection"), finishes, "polymer");
+    addFinish(dressed("steelSection"), finishes, "steel");
+    addFinish(dressed("coating"), finishes, "coating");
     // One table per set, shown with its own shots, so the far one never glows in a wide shot.
     this.floors = [new Vector2(0, 0), new Vector2(LINEUP_CENTRE.x, LINEUP_CENTRE.z)].map((centre) => {
       const floor = createFloor([centre]);

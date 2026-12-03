@@ -2,6 +2,7 @@ import type { Lang } from "../content/types";
 import { deliveryAt, deliveryConstants, deliveryDuration } from "../physics/delivery";
 import type { Region } from "../scene/fit";
 import { Stage } from "../scene/stage";
+import { loadFinishes } from "../scene/finish";
 import { loadTissue } from "../scene/tissue";
 import { PhysicsClient } from "./client";
 import { Panel, type Mode, type PanelModel, type Slot } from "./panel";
@@ -60,7 +61,7 @@ export class Bench {
   /** Loads the needle models and builds the bench on `stage`; the view is not shown until the caller sets it. */
   static async create(stage: Stage, regionFor?: (width: number, height: number) => Region): Promise<Bench> {
     const base = import.meta.env.BASE_URL;
-    const view = await BenchScene.create(stage.environment, base, loadTissue(base, stage.renderer));
+    const view = await BenchScene.create(stage.environment, base, loadTissue(base, stage.renderer), loadFinishes(base, stage.renderer));
     if (regionFor) view.regionFor = regionFor;
     return new Bench(view, stage);
   }

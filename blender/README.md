@@ -27,8 +27,8 @@ STILLS_PREVIEW=1 python blender/scripts/render_stills.py  # 低分辨率预览
 | `export.py` | `site/public/models/needles.glb` | 四种针、各自的断尖版本、涂层壳体。完整的针带 `length` 和 `tip` 两个形状键。 |
 | `export.py` | `site/public/models/skin.glb` | 角质层、活性表皮、真皮三层，斑块，药膏，网格加密的背衬。 |
 | `export.py` | `site/public/models/story.glb` | 滚动故事板：一个场景，每节一个动画片段，标签锚点。不带相机。 |
-| `render_stills.py` | `site/public/stills/s1.webp` 到 `s6.webp` | 每节一张 L0 静帧，1280 × 720。皮肤用 `tissue.py` 的节点图。 |
-| `bake_textures.py` | `site/public/textures/*.webp`、`shared/tissue_textures.json` | 皮肤表面、斑块鳞屑、分层切面三组贴图，见下文「皮肤贴图」。 |
+| `render_stills.py` | `site/public/stills/s1.webp` 到 `s6.webp` | 每节一张 L0 静帧，1280 × 720。皮肤用 `tissue.py` 的节点图，针用 `finish.py` 的节点图。 |
+| `bake_textures.py` | `site/public/textures/*.webp`、`shared/tissue_textures.json`、`shared/needle_textures.json` | 皮肤三组贴图和针的五组表面，见下文「皮肤贴图」「针的表面」。 |
 | `preview_story.py` | 命令行给的目录 | 用网站的相机渲染故事板的几帧，低分辨率，只看构图和时间。 |
 
 `export.py` 把 `params.json` 的 SHA-256 写进每个 GLB 的 `asset.extras.paramsHash`。网站构建时比对这个值。改了参数没有重新导出，构建会失败。
@@ -62,6 +62,25 @@ TEXTURES_ONLY=section python blender/scripts/bake_textures.py   # 只烘一组�
 颜色图 alpha 存粗糙度，法线图（OpenGL 方向）alpha 存鳞屑覆盖度。清单 `shared/tissue_textures.json` 记录每块的毫米尺寸、`params.json` 哈希和 `tissue.LOOK`：切面按深度变暗的程度、斑块边缘的红晕、鳞屑减薄的位置、顶面和切面的过渡。网页着色器和 `tissue.skin_material()` 都读这组值，所以网页和静帧的皮肤一致。
 
 网页不用 UV：朝上的面按模型平面坐标取表面和鳞屑，其他面是切口，按沿切口的坐标和每个顶点的「表面以下深度」取切面。`build_skin.py` 给每层写 `skin_depth` 属性，静帧的材质读它；网页在加载时自己算。改了层厚要重新烘焙切面，`npm run check` 会比对哈希。
+
+## 针的表面
+
+`finish.py` 用同样的节点工具生成五种针的表面，单位是毫米，细节尺寸照真实工艺：
+
+- 钢针侧面：沿针身的细磨痕，几微米一道，向针尖收拢；夹着几道深划痕和稀疏的抛光坑。
+- 钢针切面：抛光后轻腐蚀，露出约 20 微米的奥氏体晶粒和退火孪晶，带一点研磨划痕。
+- 聚合物侧面：模具从机加工母模上复制下来的车削环纹、轻微起伏、透明基体里的小气泡和杂点。
+- 聚合物切面：锯开后的磨砂面，锯痕和被切开的浅气泡坑。
+- 涂层：干燥的药膜，时有时无的干燥环纹、颗粒结皮和不均匀的厚度。
+
+侧面一块绕针一圈（0.6 毫米）、沿针 1 毫米，只在绕针方向重复；切面一块 1 × 1 毫米，不重复。没有针长过 1 毫米或宽过 1 毫米。`bake_textures.py` 一起烘焙，每组两张：
+
+- `needle-<名>-detail.webp`：灰度是色调的一半（乘在材质颜色上，1 不变），线性存储；alpha 是粗糙度。
+- `needle-<名>-normal.webp`：切线空间法线。
+
+清单是 `shared/needle_textures.json`。网页同样不用 UV：侧面按绕针轴的角度和离针根的距离取图，接缝处用两份角度坐标里平滑的那份求导，所以没有接缝；切面（过轴线的平面，法线朝横向）按离轴线的偏移和离针根的距离取图。钢针侧面总是全金属，材质的金属度只用在切面上。`render_stills.py` 用 `finish.needle_material()` 在物体坐标上铺同样的图案，所以网页和静帧的针一致；`build_story.py` 和 `export.py` 导出的仍是素材质，网页加载时再铺。
+
+五组贴图共约 2 MB（WebP），在显存里解成 RGBA8，十张 1024² 含 mipmap 约 53 MB。原计划用 KTX2 在显存里保持压缩，但本环境不允许运行下载的 KTX 工具，先用 WebP。
 
 ## 形状键
 

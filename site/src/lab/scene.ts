@@ -29,6 +29,7 @@ import type { Tier } from "../scene/governor";
 import { PALETTE, Rig, createFloor, disposeTree, lookMaterial, type Role } from "../scene/look";
 import { cameraPosition, lensFov, type CameraPose } from "../scene/shots";
 import type { View } from "../scene/stage";
+import { addFinish, fitNeedleAxis, type FinishKind, type NeedleFinishes } from "../scene/finish";
 import { NO_PLAQUE, addTissue, type TissueControls, type TissueTextures } from "../scene/tissue";
 import { Slab, blurGrid, gridField, type HeightFn } from "./slab";
 
@@ -39,7 +40,7 @@ const CHANNEL = 0x3a221d;
 /** Frame size the bench's lenses are measured on, as in shared/story_shots.json. */
 const SENSOR = 36;
 /** The needle materials in needles.glb and the look each takes. */
-const NEEDLE_ROLES: Record<string, Role> = { needle_steel: "steel", needle_polymer: "polymer", needle_coating: "coating" };
+const NEEDLE_ROLES: Record<string, Role & FinishKind> = { needle_steel: "steel", needle_polymer: "polymer", needle_coating: "coating" };
 /** Room for the largest array the bench offers. */
 const MAX_NEEDLES = 256;
 /** Half the side of the skin block, mm. */
@@ -172,19 +173,20 @@ export class BenchScene implements View {
   private preset: Preset = "overview";
   private orbit = { yaw: 0, pitch: 0, zoom: 1 };
 
-  static async create(environment: Texture, base: string, tissue: Promise<TissueTextures>): Promise<BenchScene> {
-    const [gltf, textures] = await Promise.all([new GLTFLoader().loadAsync(`${base}models/needles.glb`), tissue]);
+  static async create(environment: Texture, base: string, tissue: Promise<TissueTextures>, finishes: Promise<NeedleFinishes>): Promise<BenchScene> {
+    const [gltf, textures, needleFinishes] = await Promise.all([new GLTFLoader().loadAsync(`${base}models/needles.glb`), tissue, finishes]);
     const templates = new Map<string, Mesh>();
     gltf.scene.traverse((object) => {
       if ((object as Mesh).isMesh) templates.set(object.name, object as Mesh);
     });
-    return new BenchScene(environment, templates, textures);
+    return new BenchScene(environment, templates, textures, needleFinishes);
   }
 
   private constructor(
     environment: Texture,
     private readonly templates: Map<string, Mesh>,
     textures: TissueTextures,
+    private readonly finishes: NeedleFinishes,
   ) {
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.85;
@@ -392,6 +394,8 @@ export class BenchScene implements View {
     const base = material.color.clone();
     material.color.set(0xffffff);
     addNeedleShader(material, this.needleLength);
+    addFinish(material, this.finishes, role);
+    fitNeedleAxis(geometry, false);
     const bend = new InstancedBufferAttribute(new Float32Array(MAX_NEEDLES), 1);
     const dissolve = new InstancedBufferAttribute(new Float32Array(MAX_NEEDLES), 1);
     geometry.setAttribute("aBend", bend);

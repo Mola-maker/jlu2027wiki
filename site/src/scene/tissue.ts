@@ -14,6 +14,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import manifest from "../../../shared/tissue_textures.json";
+import { PERTURB_GLSL } from "./perturb";
 
 /**
  * The skin textures baked in Blender (blender/scripts/tissue.py, bake_textures.py), projected
@@ -133,7 +134,7 @@ vTissueDepth = skinDepth;`,
       .replace("#include <common>", `#include <common>\n${TISSUE_PARS}`)
       .replace("#include <color_fragment>", TISSUE_COLOR)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = tissueRoughness;")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = tissuePerturb(normal, tissueMapN, tissueUv, faceDirection);");
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = perturbProjected(normal, tissueMapN, dFdx(tissueUv), dFdy(tissueUv), faceDirection);");
   };
   material.customProgramCacheKey = () => (layer === "surface" ? "tissue-top" : "tissue-cut");
   material.needsUpdate = true;
@@ -159,21 +160,7 @@ varying vec3 vTissueP;
 varying vec3 vTissueN;
 varying float vTissueDepth;
 
-// three's derivative-based tangent frame (perturbNormal2Arb), for our own projected uv.
-vec3 tissuePerturb(vec3 surfaceNormal, vec3 mapN, vec2 uv, float faceDirection) {
-  vec3 q0 = dFdx(-vViewPosition);
-  vec3 q1 = dFdy(-vViewPosition);
-  vec2 st0 = dFdx(uv);
-  vec2 st1 = dFdy(uv);
-  vec3 q1perp = cross(q1, surfaceNormal);
-  vec3 q0perp = cross(surfaceNormal, q0);
-  vec3 T = q1perp * st0.x + q0perp * st1.x;
-  vec3 B = q1perp * st0.y + q0perp * st1.y;
-  float det = max(dot(T, T), dot(B, B));
-  float scale = det == 0.0 ? 0.0 : faceDirection * inversesqrt(det);
-  return normalize(T * (mapN.x * scale) + B * (mapN.y * scale) + surfaceNormal * mapN.z);
-}
-`;
+${PERTURB_GLSL}`;
 
 const TISSUE_COLOR = /* glsl */ `
 vec3 tissueAxis = normalize(vTissueN);

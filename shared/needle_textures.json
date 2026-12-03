@@ -1,0 +1,45 @@
+{
+  "about": "The baked needle finishes: tile sizes in millimetres (see blender/scripts/finish.py). Written by blender/scripts/bake_textures.py.",
+  "tiles": {
+    "steel": {
+      "width": 0.6,
+      "height": 1.0,
+      "pixels": [
+        1024,
+        1024
+      ]
+    },
+    "steel-cut": {
+      "width": 1.0,
+      "height": 1.0,
+      "pixels": [
+        1024,
+        1024
+      ]
+    },
+    "polymer": {
+      "width": 0.6,
+      "height": 1.0,
+      "pixels": [
+        1024,
+        1024
+      ]
+    },
+    "polymer-cut": {
+      "width": 1.0,
+      "height": 1.0,
+      "pixels": [
+        1024,
+        1024
+      ]
+    },
+    "coating": {
+      "width": 0.6,
+      "height": 1.0,
+      "pixels": [
+        1024,
+        1024
+      ]
+    }
+  }
+}

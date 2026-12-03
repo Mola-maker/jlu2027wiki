@@ -23,7 +23,14 @@ for (const name of Object.keys(tissue.tiles)) {
     if (!existsSync(join(siteRoot, "public", file))) errors.push(`${file}: missing; run blender/scripts/bake_textures.py`);
   }
 }
+const needle = JSON.parse(readFileSync(join(repoRoot, "shared", "needle_textures.json"), "utf8")) as { tiles: Record<string, unknown> };
+for (const name of Object.keys(needle.tiles)) {
+  for (const kind of ["detail", "normal"]) {
+    const file = `textures/needle-${name}-${kind}.webp`;
+    if (!existsSync(join(siteRoot, "public", file))) errors.push(`${file}: missing; run blender/scripts/bake_textures.py`);
+  }
+}
 
 for (const error of errors) console.error(`error: ${error}`);
 if (errors.length > 0) process.exit(1);
-console.log(`model check passed: ${models.length} model(s) and the tissue textures match shared/params.json`);
+console.log(`model check passed: ${models.length} model(s) and the tissue textures match shared/params.json; the needle textures are present`);

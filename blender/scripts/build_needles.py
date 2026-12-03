@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import common  # noqa: E402
+import finish  # noqa: E402
 
 SEGMENTS = 32
 SIDE_POINTS = 6
@@ -103,7 +104,16 @@ def _needle(name, make_profile, defaults, ranges, mat, revolve):
     return obj
 
 
-def needle_materials():
+def needle_materials(textured=False):
+    """With `textured`, the finishes of finish.py for renders; the site lays the baked ones on the plain materials."""
+    if textured:
+        return {
+            "steel": finish.needle_material("needle_steel", "steel", (0.78, 0.79, 0.8), metallic=1.0),
+            "coating": finish.needle_material("needle_coating", "coating", (0.33, 0.52, 0.72)),
+            "polymer": finish.needle_material(
+                "needle_polymer", "polymer", (0.78, 0.87, 0.95), transmission=0.85, alpha=0.9, ior=1.5
+            ),
+        }
     return {
         "steel": common.material("needle_steel", (0.78, 0.79, 0.8), metallic=1.0, roughness=0.22),
         "coating": common.material("needle_coating", (0.33, 0.52, 0.72), roughness=0.35),
@@ -113,7 +123,7 @@ def needle_materials():
     }
 
 
-def build_needles(params, sweep=2 * math.pi, start=0.0):
+def build_needles(params, sweep=2 * math.pi, start=0.0, textured=False):
     """Creates every needle object in the current scene and returns them by name."""
     p = lambda path, key="value": common.mm(params, path, key)  # noqa: E731
     base = p("needle.base_radius_um")
@@ -125,7 +135,7 @@ def build_needles(params, sweep=2 * math.pi, start=0.0):
         "length": (p("needle.length_um", "min"), p("needle.length_um", "max")),
         "tip": (p("needle.tip_radius_um", "min"), p("needle.tip_radius_um", "max")),
     }
-    mats = needle_materials()
+    mats = needle_materials(textured)
     revolve = {"sweep": sweep, "start": start}
 
     def cone(length, tip):
