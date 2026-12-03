@@ -65,8 +65,9 @@ test("switches language and remembers the choice", async ({ page }) => {
 });
 
 test("marks the section in view in the side navigation", async ({ page }) => {
-  await page.goto("./");
-  // Instant: the 3D layer refreshes its scroll triggers when it finishes loading, which stops a smooth scroll short.
+  // On L0: the tracking is the same on both layers, and on a software GPU the 3D layer's start-up
+  // blocks the main thread for seconds, which holds the observer's callback past the timeout.
+  await page.goto("./?3d=off");
   await page.locator("section#fit").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await expect(page.locator('.progress a[data-section="fit"]')).toHaveAttribute("aria-current", "location");
 });
