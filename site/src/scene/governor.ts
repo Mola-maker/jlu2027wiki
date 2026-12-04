@@ -1,8 +1,8 @@
 /**
- * Quality tiers, best first. Each step down gives up one thing:
- * full → pixel ratio 1 → no shadows → wrinkles drawn as normals only → back to L0.
+ * Quality tiers, best first. Each step down gives up one thing without ever leaving 3D:
+ * full → pixel ratio 1 → no shadows → reduced detail (wrinkles as normals / half micro density).
  */
-export const TIERS = ["full", "pixelRatio1", "noShadows", "flatWrinkles", "l0"] as const;
+export const TIERS = ["full", "pixelRatio1", "noShadows", "low"] as const;
 export type Tier = (typeof TIERS)[number];
 
 export interface GovernorOptions {
@@ -14,9 +14,9 @@ export interface GovernorOptions {
   maxFrameMs: number;
 }
 
-export const DEFAULT_GOVERNOR: GovernorOptions = { minFps: 45, holdMs: 2000, maxFrameMs: 250 };
+export const DEFAULT_GOVERNOR: GovernorOptions = { minFps: 24, holdMs: 3000, maxFrameMs: 250 };
 
-/** Steps the quality down when the frame rate stays below the floor; never steps back up. */
+/** Steps the 3D quality down when the frame rate stays below the floor; never steps back up and never exits 3D. */
 export class Governor {
   tier = 0;
   private average: number | null = null;

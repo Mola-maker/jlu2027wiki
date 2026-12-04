@@ -11,6 +11,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import manifest from "../../../shared/needle_textures.json";
+import { downsampleTexture, type TextureLoadOptions } from "./look";
 import { PERTURB_GLSL } from "./perturb";
 
 /**
@@ -27,16 +28,25 @@ type FinishPair = [detail: Texture, normal: Texture];
 
 export type NeedleFinishes = Record<FinishKind, FinishPair> & { steelCut: FinishPair; polymerCut: FinishPair };
 
-const cache = new Map<string, Promise<NeedleFinishes>>();
+const cache = new WeakMap<WebGLRenderer, Map<string, Promise<NeedleFinishes>>>();
 
-/** Loads the ten maps once per page; views share them. */
-export function loadFinishes(base: string, renderer: WebGLRenderer): Promise<NeedleFinishes> {
-  let loading = cache.get(base);
+/** Loads the ten maps once per renderer; views on the same renderer share them. */
+export function loadFinishes(base: string, renderer: WebGLRenderer, options: TextureLoadOptions = {}): Promise<NeedleFinishes> {
+  let byKey = cache.get(renderer);
+  if (!byKey) {
+    byKey = new Map();
+    cache.set(renderer, byKey);
+  }
+  const maxSize = options.maxSize ?? Infinity;
+  const maxAnisotropy = options.maxAnisotropy ?? 8;
+  const key = `${base}|${Number.isFinite(maxSize) ? maxSize : 0}|${maxAnisotropy}`;
+  let loading = byKey.get(key);
   if (!loading) {
     const loader = new TextureLoader();
-    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const anisotropy = Math.min(maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
     const load = async (name: string, kind: "detail" | "normal", wraps: boolean): Promise<Texture> => {
       const texture = await loader.loadAsync(`${base}textures/needle-${name}-${kind}.webp`);
+      downsampleTexture(texture, maxSize);
       texture.colorSpace = NoColorSpace;
       texture.wrapS = wraps ? RepeatWrapping : ClampToEdgeWrapping;
       texture.wrapT = ClampToEdgeWrapping;
@@ -50,8 +60,8 @@ export function loadFinishes(base: string, renderer: WebGLRenderer): Promise<Nee
     loading = Promise.all([pair("steel"), pair("steel-cut"), pair("polymer"), pair("polymer-cut"), pair("coating")]).then(
       ([steel, steelCut, polymer, polymerCut, coating]) => ({ steel, steelCut, polymer, polymerCut, coating }),
     );
-    cache.set(base, loading);
-    loading.catch(() => cache.delete(base));
+    byKey.set(key, loading);
+    loading.catch(() => byKey.delete(key));
   }
   return loading;
 }

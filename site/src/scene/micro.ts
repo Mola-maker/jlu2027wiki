@@ -206,6 +206,7 @@ export class MicroLevels {
   private readonly point = new Vector3();
   private readonly scale = new Vector3(1, 1, 1);
   private lastFrame = Number.NaN;
+  private lowDetail = false;
 
   constructor(root: Object3D) {
     const found: Object3D[] = [];
@@ -218,6 +219,23 @@ export class MicroLevels {
   /** How far the deepest level has faded in, 0 to 1: how much of the shot is fine molecular detail. */
   get detail(): number {
     return this.levels.at(-1)?.opacity ?? 0;
+  }
+
+  /** Reduces lipid instance count and skips ambient thermal jostle on the lowest quality tier. */
+  setLowDetail(low: boolean): void {
+    if (low === this.lowDetail) return;
+    this.lowDetail = low;
+    const step = low ? 2 : 1;
+    for (const { mesh, items } of this.lipids) {
+      let count = 0;
+      for (let i = 0; i < items.length; i += step) {
+        const item = items[i]!;
+        mesh.setMatrixAt(count++, this.matrix.compose(item.position, item.quaternion, this.scale));
+      }
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.lastFrame = Number.NaN;
   }
 
   /** Fades the levels for the camera's distance and moves what moves in them to `frame` of `clip`. */
@@ -514,7 +532,7 @@ export class MicroLevels {
   private moveMolecules(frame: number): void {
     const focus = stage(frame, LANE_FRAMES[0] - 1, LANE_FRAMES[0] + 4) * (1 - stage(frame, LANE_FRAMES[1] - 1, LANE_FRAMES[1] + 4));
     for (const material of this.crowd) material.color.setScalar(1 - CROWD_DIM * focus);
-    const movers: { position: Vector3; reach: number }[] = [];
+    const movers: { position: Vector3; reach: number; reachSq: number }[] = [];
     for (const lane of this.lanes) {
       const t = stage(frame, ...lane.frames);
       const x = lane.span[0] + (lane.span[1] - lane.span[0]) * (lane.large ? 1 - (1 - t) ** 2 : t);
@@ -529,22 +547,36 @@ export class MicroLevels {
       lane.trail.position.set(lane.span[0], lane.y, lane.z);
       lane.trail.scale.x = Math.max(1e-3, x - lane.span[0]);
       if (lane.label) lane.label.position.set(lane.mesh.position.x, lane.mesh.position.y + lane.radius * 0.6, lane.mesh.position.z + 0.8);
-      if (lane.mesh.visible) movers.push({ position: lane.mesh.position, reach: lane.radius + (lane.large ? 1.1 : 0.55) });
+      if (lane.mesh.visible) {
+        const reach = lane.radius + (lane.large ? 1.1 : 0.55);
+        movers.push({ position: lane.mesh.position, reach, reachSq: reach * reach });
+      }
     }
+    const step = this.lowDetail ? 2 : 1;
     const offset = new Vector3();
     const away = new Vector3();
     for (const { mesh, items } of this.lipids) {
-      items.forEach((item, i) => {
-        const p = item.phase;
-        offset.set(0.05 * Math.sin(frame * 0.8 + p), 0.04 * Math.sin(frame * 1.1 + 2 * p), 0.03 * Math.sin(frame * 0.6 + 3 * p));
+      let count = 0;
+      for (let i = 0; i < items.length; i += step) {
+        const item = items[i]!;
+        if (this.lowDetail) {
+          offset.set(0, 0, 0);
+        } else {
+          const p = item.phase;
+          offset.set(0.05 * Math.sin(frame * 0.8 + p), 0.04 * Math.sin(frame * 1.1 + 2 * p), 0.03 * Math.sin(frame * 0.6 + 3 * p));
+        }
         for (const mover of movers) {
           away.subVectors(item.position, mover.position);
-          const d = away.length();
-          if (d < mover.reach && d > 1e-6) offset.addScaledVector(away, ((mover.reach - d) / d) * 0.85);
+          const dSq = away.lengthSq();
+          if (dSq < mover.reachSq && dSq > 1e-12) {
+            const d = Math.sqrt(dSq);
+            offset.addScaledVector(away, ((mover.reach - d) / d) * 0.85);
+          }
         }
         this.point.copy(item.position).add(offset);
-        mesh.setMatrixAt(i, this.matrix.compose(this.point, item.quaternion, this.scale));
-      });
+        mesh.setMatrixAt(count++, this.matrix.compose(this.point, item.quaternion, this.scale));
+      }
+      mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
     }
   }

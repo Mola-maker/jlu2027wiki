@@ -11,37 +11,41 @@ function run(governor: Governor, frameMs: number, durationMs: number, start = 0)
 }
 
 describe("Governor", () => {
-  it("stays at full quality at 60 fps", () => {
-    const g = new Governor();
-    expect(run(g, 1000 / 60, 10_000)).toEqual([]);
-    expect(g.name).toBe("full");
-    expect(g.fps).toBeCloseTo(60, 0);
+  it("stays at full quality at 60 fps and 30 fps", () => {
+    const g60 = new Governor();
+    expect(run(g60, 1000 / 60, 10_000)).toEqual([]);
+    expect(g60.name).toBe("full");
+    expect(g60.fps).toBeCloseTo(60, 0);
+
+    const g30 = new Governor();
+    expect(run(g30, 1000 / 30, 10_000)).toEqual([]);
+    expect(g30.name).toBe("full");
   });
 
-  it("steps down once after two seconds below 45 fps", () => {
+  it("steps down once after three seconds below 24 fps", () => {
     const g = new Governor();
-    expect(run(g, 1000 / 30, 1900)).toEqual([]);
-    expect(run(g, 1000 / 30, 1000, 1900)).toEqual(["pixelRatio1"]);
+    expect(run(g, 1000 / 18, 2900)).toEqual([]);
+    expect(run(g, 1000 / 18, 200, 2900)).toEqual(["pixelRatio1"]);
   });
 
-  it("needs another two seconds of slow frames for each further step", () => {
+  it("steps down to low quality and never exits 3D", () => {
     const g = new Governor();
-    const changes = run(g, 1000 / 20, 30_000);
+    const changes = run(g, 1000 / 10, 60_000);
     expect(changes).toEqual(TIERS.slice(1));
-    expect(g.name).toBe("l0");
+    expect(g.name).toBe("low");
   });
 
   it("restarts the count after a hitch or a background tab", () => {
     const g = new Governor();
-    run(g, 1000 / 30, 1500);
-    g.sample(1000, 2500);
-    expect(run(g, 1000 / 30, 1500, 2500)).toEqual([]);
+    run(g, 1000 / 18, 2000);
+    g.sample(1000, 3000);
+    expect(run(g, 1000 / 18, 2000, 3000)).toEqual([]);
   });
 
   it("ignores a short dip", () => {
     const g = new Governor();
     run(g, 1000 / 60, 2000);
-    run(g, 1000 / 20, 500, 2000);
+    run(g, 1000 / 15, 500, 2000);
     expect(run(g, 1000 / 60, 5000, 2500)).toEqual([]);
   });
 });

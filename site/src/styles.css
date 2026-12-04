@@ -563,10 +563,10 @@ h1 {
 
 .stage {
   display: block;
-  /* The light pool behind the subject; the canvas itself is transparent. --stage-x is set by the stage. */
+  /* The light pool behind the subject; the canvas itself is transparent. --stage-x / --stage-y are set by the stage. */
   background:
-    radial-gradient(ellipse 34% 46% at var(--stage-x, 50%) 54%, rgba(96, 86, 78, 0.42), rgba(96, 86, 78, 0) 100%),
-    radial-gradient(ellipse 80% 95% at var(--stage-x, 50%) 50%, #1d1f24 0%, #121316 60%, #0b0c0e 100%);
+    radial-gradient(ellipse 34% 46% at var(--stage-x, 50%) var(--stage-y, 50%), rgba(96, 86, 78, 0.42), rgba(96, 86, 78, 0) 100%),
+    radial-gradient(ellipse 80% 95% at var(--stage-x, 50%) var(--stage-y, 50%), #1d1f24 0%, #121316 60%, #0b0c0e 100%);
 }
 
 .stage:not(.stage-inline) {
@@ -575,6 +575,10 @@ h1 {
   width: 100vw;
   height: 100vh;
   z-index: 0;
+  touch-action: pan-y;
+}
+
+html.l1.l1-bench .stage:not(.stage-inline) {
   touch-action: none;
 }
 
@@ -599,7 +603,7 @@ html:not(.l1) :is(.stage, .stage-overlay):not(.stage-inline) {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 70% 78% at var(--stage-x, 50%) 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.5) 100%);
+  background: radial-gradient(ellipse 70% 78% at var(--stage-x, 50%) var(--stage-y, 50%), rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.5) 100%);
 }
 
 .stage-overlay.stage-inline,
@@ -699,7 +703,7 @@ html.l1 .stage-label {
 .stage-tag {
   position: absolute;
   left: 1rem;
-  bottom: 0.75rem;
+  bottom: calc(0.75rem + var(--stage-tag-bottom, 0px));
   margin: 0;
   font-size: var(--step--2);
   letter-spacing: 0.04em;
@@ -1091,9 +1095,185 @@ html.l1 .sources > * {
   max-width: var(--measure);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .stage {
+.stage-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.9rem 1.2rem;
+  margin: 0 0 1.5rem;
+  border-radius: var(--radius);
+  border: 1px solid #3a3e45;
+  background: var(--canvas-raised);
+}
+
+.stage-retry p {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--on-canvas-soft);
+}
+
+.stage-retry .bench-load {
+  margin: 0;
+}
+
+@media (max-width: 959px) {
+  html.l1 .lang-switch {
+    top: 0.45rem;
+    right: 0.75rem;
+    z-index: 5;
+    padding: 0.25rem 0.7rem;
+    font-size: var(--step--2);
+  }
+
+  html.l1 .progress {
+    top: 0;
+    left: 0;
+    right: 0;
+    transform: none;
+    z-index: 4;
+    padding: 0.45rem 5.5rem 0.45rem 0.75rem;
+    background: rgba(11, 12, 14, 0.86);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(233, 231, 225, 0.12);
+  }
+
+  html.l1 .progress::before {
     display: none;
+  }
+
+  html.l1 .progress ol {
+    display: flex;
+    overflow-x: auto;
+    border-left: 0;
+    gap: 0.2rem;
+    scrollbar-width: none;
+  }
+
+  html.l1 .progress ol::-webkit-scrollbar {
+    display: none;
+  }
+
+  html.l1 .progress a {
+    padding: 0.25rem 0.55rem;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    font-size: var(--step--2);
+  }
+
+  html.l1 .progress a[aria-current] {
+    border-bottom-color: var(--on-canvas);
+  }
+
+  html.l1 .masthead {
+    min-height: 100vh;
+    max-width: none;
+    padding: 4.5rem 1.25rem 8vh;
+    background: linear-gradient(0deg, rgba(8, 9, 11, 0.92) 0%, rgba(8, 9, 11, 0.68) 42%, rgba(8, 9, 11, 0) 68%);
+  }
+
+  html.l1 .masthead h1 {
+    font-size: clamp(1.9rem, 1.3rem + 4vw, 3rem);
+  }
+
+  html.l1 .scene .chapter-frame::before {
+    background:
+      linear-gradient(0deg, rgba(8, 9, 11, 0.94) 0%, rgba(8, 9, 11, 0.84) 36%, rgba(8, 9, 11, 0.35) 54%, rgba(8, 9, 11, 0) 68%),
+      linear-gradient(0deg, rgb(8 9 11 / calc(0.4 * var(--scene-detail, 0))) 0%, rgb(8 9 11 / 0) 58%);
+  }
+
+  html.l1 .scene .chapter-head {
+    margin: 0 1.25rem 9vh;
+  }
+
+  html.l1 .scene .chapter-head h2 {
+    max-width: calc(100vw - 2.5rem);
+    font-size: clamp(1.75rem, 1.15rem + 3.5vw, 2.75rem);
+  }
+
+  html.l1 .scene .beat {
+    width: calc(100vw - 2.5rem);
+    max-width: 36rem;
+    margin-left: 1.25rem;
+    margin-right: 1.25rem;
+    margin-bottom: max(1.25rem, 3.5vh);
+    max-height: 45vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 0.25rem;
+  }
+
+  html.l1 .scene .beat-caption {
+    font-size: clamp(1.15rem, 0.95rem + 1.4vw, 1.55rem);
+    margin: 0.3rem 0 0.55rem;
+  }
+
+  html.l1 .scene .beat-body .block,
+  html.l1 .scene .beat-more .block {
+    font-size: var(--step--1);
+    line-height: 1.65;
+  }
+
+  html.l1 .scene .beat-more[open] {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  html.l1 #engineering {
+    max-width: none;
+    width: 100%;
+    margin: 0;
+    padding: 48vh 1rem 4rem;
+  }
+
+  html.l1.l1-bench {
+    scroll-padding-top: 48vh;
+  }
+
+  html.l1.l1-bench .stage:not(.stage-inline),
+  html.l1.l1-bench .stage-overlay:not(.stage-inline) {
+    z-index: 2;
+    clip-path: inset(0 0 54vh 0);
+  }
+
+  html.l1.l1-bench #app::before {
+    top: 46vh;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    background: rgba(11, 12, 14, 0.94);
+    border-top: 1px solid rgba(233, 231, 225, 0.14);
+  }
+
+  html.l1 .sources {
+    padding: 3rem 1.25rem 4rem;
+  }
+
+  html.l1 .stage-label {
+    max-width: calc(100vw - 1.5rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.l1 .scene .chapter-head,
+  html.l1 .scene .beat,
+  html.l1 .stage-label,
+  html.l1 .cue,
+  html.l1 .scroll-hint::after {
+    transition: none;
+    animation: none;
+  }
+
+  html.l1 .scene:not(.is-title) .chapter-head,
+  html.l1 .scene .beat:not(.is-active) {
+    filter: none;
+    transform: none;
   }
 }
 

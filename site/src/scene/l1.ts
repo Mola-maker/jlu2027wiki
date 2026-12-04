@@ -1,6 +1,7 @@
 import { parseLabelSpec, type LabelSpec } from "../content/beats";
 import type { Lang } from "../content/types";
 import type { Bench } from "../lab/bench";
+import { MIN_WIDTH, type QualityProfile } from "./capability";
 import type { Region } from "./fit";
 import { loadFinishes } from "./finish";
 import { Stage } from "./stage";
@@ -42,6 +43,12 @@ interface Pin {
   share: boolean;
 }
 
+export interface L1Options {
+  profile: QualityProfile;
+  reducedMotion: boolean;
+  onRestore: () => void;
+}
+
 /**
  * The storyboard layer. Each section with a clip is a scene: a tall section whose frame sticks to
  * the window while scrolling plays its beats (timeline.ts). The controller reads the scroll
@@ -68,24 +75,35 @@ export class L1 {
     private readonly stage: Stage,
     private readonly story: StoryView,
     private lang: Lang,
+    private reducedMotion: boolean,
   ) {
     story.regionFor = storyRegion;
     stage.onTick = () => this.tick();
     const signal = this.listeners.signal;
     // Tabbing into a beat's links plays the story to that beat, so what has focus is on screen.
     document.addEventListener("focusin", (event) => this.reveal(event.target), { signal });
-    document.addEventListener("pointerover", (event) => this.point(event.target), { signal });
+    document.addEventListener(
+      "pointerover",
+      (event) => {
+        if (event.pointerType !== "touch") this.point(event.target);
+      },
+      { signal },
+    );
+    document.addEventListener("click", (event) => this.tapCue(event.target), { signal });
   }
 
-  static async start(base: string, lang: Lang, onFallback: (reason: string) => void): Promise<L1> {
-    const stage = new Stage(onFallback);
+  static async start(base: string, lang: Lang, onFallback: (reason: string) => void, options: L1Options): Promise<L1> {
+    const stage = new Stage(onFallback, { profile: options.profile, onRestore: options.onRestore });
     stage.tag.textContent = STAGE.loading[lang];
     try {
-      const tissue = loadTissue(base, stage.renderer);
-      const finishes = loadFinishes(base, stage.renderer);
-      const story = await StoryView.load(`${base}models/story.glb`, stage.environment, tissue, finishes, stage.overlay, lang);
+      const lite = options.profile === "lite";
+      const tissue = loadTissue(base, stage.renderer, lite ? { maxSize: 1024, maxAnisotropy: 4 } : {});
+      const finishes = loadFinishes(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 4 } : {});
+      const story = await StoryView.load(`${base}models/story.glb`, stage.environment, tissue, finishes, stage.overlay, lang, {
+        shadowMapSize: lite ? 1024 : 2048,
+      });
       // The caller binds the page once it has turned the page into scenes.
-      const l1 = new L1(stage, story, lang);
+      const l1 = new L1(stage, story, lang, options.reducedMotion);
       stage.setView(story);
       stage.start();
       return l1;
@@ -93,6 +111,11 @@ export class L1 {
       stage.dispose();
       throw error;
     }
+  }
+
+  setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+    this.stage.invalidate();
   }
 
   /** Attaches to the page's sections; call again after the page is rendered anew, as on a language switch. */
@@ -214,11 +237,11 @@ export class L1 {
   /** Eases the shown frame towards `wanted`; a new clip is a cut. */
   private show(clip: string, wanted: number, dt: number, beat: BeatInfo | null): void {
     if (clip !== this.clip) {
-      if (this.clip) this.stage.dip();
+      if (this.clip && !this.reducedMotion) this.stage.dip();
       this.clip = clip;
       this.frame = wanted;
     } else {
-      this.frame = follow(this.frame, wanted, dt, LAG);
+      this.frame = this.reducedMotion ? wanted : follow(this.frame, wanted, dt, LAG);
     }
     this.story.setShot(clip, this.frame);
     this.story.setLabels(beat?.labels ?? [], beat === this.activeBeat ? (beat?.cues ?? []) : [], this.hot);
@@ -239,7 +262,7 @@ export class L1 {
   private countUp(now: number): void {
     if (!this.counting) return;
     const { element, value, start } = this.counting;
-    const t = Math.min(1, (now - start) / COUNT_MS);
+    const t = this.reducedMotion ? 1 : Math.min(1, (now - start) / COUNT_MS);
     const decimals = (String(value).split(".")[1] ?? "").length;
     element.textContent = (value * (1 - (1 - t) ** 3)).toFixed(decimals);
     if (t >= 1) this.counting = null;
@@ -272,6 +295,16 @@ export class L1 {
   private point(target: EventTarget | null): void {
     const cue = target instanceof Element ? target.closest<HTMLElement>(".beat.is-active .cue") : null;
     const hot = cue?.dataset.cue ?? null;
+    if (hot === this.hot) return;
+    this.hot = hot;
+    this.stage.invalidate();
+  }
+
+  /** Tapping a marked word on touch devices toggles its label highlight. */
+  private tapCue(target: EventTarget | null): void {
+    const cue = target instanceof Element ? target.closest<HTMLElement>(".beat.is-active .cue") : null;
+    const next = cue?.dataset.cue ?? null;
+    const hot = next && next === this.hot ? null : next;
     if (hot === this.hot) return;
     this.hot = hot;
     this.stage.invalidate();
@@ -320,15 +353,29 @@ function readPin(search: string): Pin | null {
   return { clip: match[1]!, frame: Number(match[3] ?? 0), share: match[2] !== "@" };
 }
 
-/** Left of section 5's column, which sits on the right while the bench is on screen. */
-function benchRegion(width: number): Region {
+function navBottom(height: number): number {
+  const rect = document.querySelector(".progress")?.getBoundingClientRect();
+  return rect ? Math.min(Math.round(height * 0.25), Math.max(0, Math.round(rect.bottom))) : 48;
+}
+
+/** Left of section 5's column on wide screens, or the pinned upper band on narrow screens. */
+function benchRegion(width: number, height: number): Region {
+  if (width < MIN_WIDTH) {
+    return { left: 0, right: width, top: navBottom(height), bottom: Math.round(height * 0.46) };
+  }
   const column = document.getElementById(BENCH_SECTION)?.getBoundingClientRect();
   const right = column ? column.left - 24 : width;
   return right >= MIN_REGION ? { left: 0, right } : { left: 0, right: width };
 }
 
-/** The scene fills the window; its subject sits right of centre, clear of the captions in the lower left and of the section nav. */
-function storyRegion(width: number): Region {
+/**
+ * On wide screens, the subject sits right of centre, clear of captions in the lower left and nav on the right.
+ * On narrow screens, it sits in the upper band above the bottom captions and below the top nav bar.
+ */
+function storyRegion(width: number, height: number): Region {
+  if (width < MIN_WIDTH) {
+    return { left: 0, right: width, top: navBottom(height) + 8, bottom: Math.round(height * 0.54) };
+  }
   const nav = document.querySelector(".progress")?.getBoundingClientRect();
   const left = Math.min(width * 0.3, 480);
   const right = nav && nav.left > left ? nav.left - 24 : width;

@@ -47,7 +47,7 @@ function fontPreloadPlugin(): Plugin {
   return {
     name: "font-preload",
     configResolved(config) {
-      base = config.base;
+      base = config.base === "" ? "./" : config.base;
     },
     transformIndexHtml(_html, ctx) {
       const hrefs = files.map((file) => {
@@ -68,7 +68,7 @@ function fontPreloadPlugin(): Plugin {
 }
 
 export default defineConfig({
-  base: "/jlu2027wiki/",
+  base: "./",
   plugins: [yamlPlugin(), codeSourcesPlugin(), fontPreloadPlugin()],
   // The physics reads ../shared/params.json, which sits outside the site folder.
   server: { fs: { allow: [".."] } },

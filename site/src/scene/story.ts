@@ -163,6 +163,10 @@ class FlexNeedles {
 
 const S3_NEEDLES = new Set(["s3_solid", "s3_coated", "s3_coating", "s3_dissolving", "s3_hollow"]);
 
+export interface StoryOptions {
+  shadowMapSize?: number;
+}
+
 /**
  * The scroll storyboard: one clip per section, played to the frame the controller asks for. Frames
  * past the end of a clip's animation hold its last pose while the camera and lights keep moving,
@@ -206,9 +210,10 @@ export class StoryView implements View {
     finishes: Promise<NeedleFinishes>,
     overlay: HTMLElement,
     lang: Lang,
+    options: StoryOptions = {},
   ): Promise<StoryView> {
     const [gltf, textures, needleFinishes] = await Promise.all([new GLTFLoader().loadAsync(url), tissue, finishes]);
-    return new StoryView(gltf.scene, gltf.animations, gltf.asset.extras as StoryExtras, environment, textures, needleFinishes, overlay, lang);
+    return new StoryView(gltf.scene, gltf.animations, gltf.asset.extras as StoryExtras, environment, textures, needleFinishes, overlay, lang, options);
   }
 
   private constructor(
@@ -220,13 +225,14 @@ export class StoryView implements View {
     finishes: NeedleFinishes,
     overlay: HTMLElement,
     lang: Lang,
+    options: StoryOptions = {},
   ) {
     this.fps = extras.fps;
     this.frames = extras.frames;
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.85;
     this.scene.add(root);
-    this.rig = new Rig(this.scene);
+    this.rig = new Rig(this.scene, options.shadowMapSize ?? 2048);
     // The micro levels are drawn on layers of their own, and three leaves out lights that are not on the camera's layers.
     for (const light of [this.rig.key, this.rig.rim, this.rig.fill]) light.layers.enableAll();
 
@@ -392,8 +398,9 @@ export class StoryView implements View {
     return this.regionFor(width, height);
   }
 
-  setTier(_tier: Tier): void {
-    // Shadows and pixel ratio are the renderer's; the storyboard has no tier-specific work.
+  setTier(tier: Tier): void {
+    this.micro.setLowDetail(tier === "low");
+    this.applied.frame = -1;
   }
 
   update(): boolean {
@@ -481,12 +488,15 @@ export class StoryView implements View {
       return { x, y, ...label.size };
     });
     const centres = spreadLabels(boxes);
-    const right = this.regionFor(width, height).right;
+    const region = this.regionFor(width, height);
+    const right = Math.min(width - 12, region.right);
+    const minLeft = Math.max(8, region.left + 8);
     shown.forEach(({ label, x, y }, i) => {
       const lead = centres[i]! - y;
       label.element.style.transform = `translate(${x.toFixed(1)}px, ${centres[i]!.toFixed(1)}px)`;
-      // A label that would run past the region's right edge, under the section nav, opens to the left of its anchor.
-      label.element.classList.toggle("stage-label-flip", x + boxes[i]!.width > right);
+      // A label that would run past the region's right edge opens to the left of its anchor, unless that would clip off-screen.
+      const flip = x + boxes[i]!.width > right && x - boxes[i]!.width >= minLeft;
+      label.element.classList.toggle("stage-label-flip", flip);
       label.element.classList.toggle("stage-label-led", lead > 0.5);
       label.element.style.setProperty("--lead", `${lead.toFixed(1)}px`);
     });

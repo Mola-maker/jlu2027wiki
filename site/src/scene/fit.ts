@@ -1,10 +1,12 @@
-/** A horizontal band of the canvas, in CSS pixels, where the 3D subject should sit. */
+/** A band of the canvas, in CSS pixels, where the 3D subject should sit. `top` and `bottom` default to the full height. */
 export interface Region {
   left: number;
   right: number;
+  top?: number;
+  bottom?: number;
 }
 
-/** Camera settings that put a shot designed for one frame into a region of a wider canvas. */
+/** Camera settings that put a shot designed for one frame into a region of a canvas. */
 export interface Fit {
   /** Vertical field of view in degrees. */
   fov: number;
@@ -12,6 +14,7 @@ export interface Fit {
   fullWidth: number;
   fullHeight: number;
   offsetX: number;
+  offsetY: number;
   width: number;
   height: number;
 }
@@ -23,11 +26,25 @@ export interface Fit {
  * framed to show is cut off at the sides. Pass the result to `camera.setViewOffset`.
  */
 export function fitToRegion(designFov: number, designAspect: number, width: number, height: number, region: Region): Fit {
+  const top = region.top ?? 0;
+  const bottom = region.bottom ?? height;
   const regionWidth = Math.max(1, region.right - region.left);
-  const aspect = regionWidth / height;
+  const regionHeight = Math.max(1, bottom - top);
+  const aspect = regionWidth / regionHeight;
   const half = (designFov * Math.PI) / 360;
   const fov = aspect < designAspect ? (Math.atan((Math.tan(half) * designAspect) / aspect) * 360) / Math.PI : designFov;
-  const fullWidth = aspect * height;
-  const centre = (region.left + region.right) / 2;
-  return { fov, aspect, fullWidth, fullHeight: height, offsetX: fullWidth / 2 - centre, width, height };
+  const fullWidth = regionWidth;
+  const fullHeight = regionHeight;
+  const centreX = (region.left + region.right) / 2;
+  const centreY = (top + bottom) / 2;
+  return {
+    fov,
+    aspect,
+    fullWidth,
+    fullHeight,
+    offsetX: fullWidth / 2 - centreX,
+    offsetY: fullHeight / 2 - centreY,
+    width,
+    height,
+  };
 }

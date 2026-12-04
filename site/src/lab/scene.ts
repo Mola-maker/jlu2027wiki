@@ -173,13 +173,19 @@ export class BenchScene implements View {
   private preset: Preset = "overview";
   private orbit = { yaw: 0, pitch: 0, zoom: 1 };
 
-  static async create(environment: Texture, base: string, tissue: Promise<TissueTextures>, finishes: Promise<NeedleFinishes>): Promise<BenchScene> {
+  static async create(
+    environment: Texture,
+    base: string,
+    tissue: Promise<TissueTextures>,
+    finishes: Promise<NeedleFinishes>,
+    shadowMapSize = 2048,
+  ): Promise<BenchScene> {
     const [gltf, textures, needleFinishes] = await Promise.all([new GLTFLoader().loadAsync(`${base}models/needles.glb`), tissue, finishes]);
     const templates = new Map<string, Mesh>();
     gltf.scene.traverse((object) => {
       if ((object as Mesh).isMesh) templates.set(object.name, object as Mesh);
     });
-    return new BenchScene(environment, templates, textures, needleFinishes);
+    return new BenchScene(environment, templates, textures, needleFinishes, shadowMapSize);
   }
 
   private constructor(
@@ -187,11 +193,12 @@ export class BenchScene implements View {
     private readonly templates: Map<string, Mesh>,
     textures: TissueTextures,
     private readonly finishes: NeedleFinishes,
+    shadowMapSize = 2048,
   ) {
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.85;
     this.scene.add(this.patch);
-    new Rig(this.scene);
+    new Rig(this.scene, shadowMapSize);
     this.floorMesh = createFloor([new Vector2(0, 0)]);
     this.scene.add(this.floorMesh);
 
@@ -353,7 +360,7 @@ export class BenchScene implements View {
   }
 
   setTier(tier: Tier): void {
-    const flat = tier === "flatWrinkles";
+    const flat = tier === "low";
     if (flat === this.flatWrinkles) return;
     this.flatWrinkles = flat;
     this.draw();

@@ -57,3 +57,66 @@ test("plays a beat where the reader stops and ties its marked words to the scene
   await beat.locator(".cue").hover();
   await expect(page.locator(".stage-label-hot")).toHaveCount(1);
 });
+
+test("keeps 3D active when desktop window resizes below 960px", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("./?lang=zh");
+  await expect(page.locator("html")).toHaveClass(/\bl1\b/, { timeout: 60_000 });
+  await expect(page.locator("canvas.stage")).toBeVisible();
+
+  await page.setViewportSize({ width: 720, height: 800 });
+  await page.waitForTimeout(400);
+  await expect(page.locator("html")).toHaveClass(/\bl1\b/);
+  await expect(page.locator("canvas.stage")).toBeVisible();
+});
+
+test("runs 3D storyboard and pinned bench automatically on a mobile viewport", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+  });
+  try {
+    await page.goto("./?lang=zh");
+    await expect(page.locator("html")).toHaveClass(/\bl1\b/, { timeout: 60_000 });
+    await expect(page.locator("canvas.stage")).toBeVisible();
+
+    await page.locator("section#problem").evaluate((el) => {
+      window.scrollTo({ top: (el as HTMLElement).offsetTop + (0.7 + 1 + 0.875) * window.innerHeight, behavior: "instant" });
+    });
+    const beat = page.locator("#beat-s1-ointment");
+    await expect(beat).toHaveClass(/\bis-active\b/, { timeout: 60_000 });
+    const caption = beat.locator(".beat-caption");
+    await expect(caption).toBeVisible();
+    const box = await caption.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+
+    await page.locator("section#engineering").evaluate((el) => window.scrollTo({ top: (el as HTMLElement).offsetTop, behavior: "instant" }));
+    const panel = page.locator(".bench-panel");
+    await expect(panel).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("html")).toHaveClass(/\bl1-bench\b/);
+
+    const summary = panel.locator(".bench-summary");
+    const before = await summary.textContent();
+    const press = panel.getByRole("button", { name: "按压", exact: true });
+    await press.click();
+    await expect(summary).not.toHaveText(before ?? "", { timeout: 120_000 });
+    await expect(press).toBeEnabled({ timeout: 120_000 });
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("keeps 3D active under prefers-reduced-motion when WebGL is available", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./?lang=zh");
+  await expect(page.locator("html")).toHaveClass(/\bl1\b/, { timeout: 60_000 });
+  await expect(page.locator("canvas.stage")).toBeVisible();
+});

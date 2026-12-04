@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRunBench, chooseLayer, type Capabilities } from "./capability";
+import { canRunBench, chooseLayer, chooseProfile, type Capabilities } from "./capability";
 
 const desktop: Capabilities = {
   reducedMotion: false,
@@ -7,6 +7,7 @@ const desktop: Capabilities = {
   coarsePointer: false,
   narrow: false,
   saveData: false,
+  lowMemory: false,
   override: null,
 };
 
@@ -17,18 +18,35 @@ describe("chooseLayer", () => {
 
   it.each([
     ["reduced motion", { reducedMotion: true }],
-    ["no WebGL 2", { webgl2: false }],
     ["a touch screen", { coarsePointer: true }],
     ["a narrow window", { narrow: true }],
     ["data saver", { saveData: true }],
-    ["?3d=off", { override: "off" }],
-  ])("falls back to L0 with %s", (_name, change) => {
-    expect(chooseLayer({ ...desktop, ...change })).toBe("l0");
+    ["low memory", { lowMemory: true }],
+  ])("stays on L1 with %s", (_name, change) => {
+    expect(chooseLayer({ ...desktop, ...change })).toBe("l1");
   });
 
-  it("lets ?3d=on override the device checks but not a missing WebGL 2", () => {
-    expect(chooseLayer({ ...desktop, coarsePointer: true, reducedMotion: true, override: "on" })).toBe("l1");
-    expect(chooseLayer({ ...desktop, webgl2: false, override: "on" })).toBe("l0");
+  it.each([
+    ["no WebGL 2", { webgl2: false }],
+    ["?3d=off", { override: "off" }],
+    ["?3d=on without WebGL 2", { webgl2: false, override: "on" }],
+  ])("falls back to L0 only with %s", (_name, change) => {
+    expect(chooseLayer({ ...desktop, ...change })).toBe("l0");
+  });
+});
+
+describe("chooseProfile", () => {
+  it("uses full profile on desktop", () => {
+    expect(chooseProfile(desktop)).toBe("full");
+    expect(chooseProfile({ ...desktop, narrow: true })).toBe("full");
+  });
+
+  it.each([
+    ["touch device", { coarsePointer: true }],
+    ["data saver", { saveData: true }],
+    ["low memory", { lowMemory: true }],
+  ])("uses lite profile on %s", (_name, change) => {
+    expect(chooseProfile({ ...desktop, ...change })).toBe("lite");
   });
 });
 

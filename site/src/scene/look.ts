@@ -16,6 +16,7 @@ import {
   Vector2,
   Vector3,
   type Material,
+  type Texture,
 } from "three";
 import type { LightPose } from "./shots";
 
@@ -63,9 +64,9 @@ export class Rig {
   readonly rim = new DirectionalLight(LIGHT.rim.color, LIGHT.rim.intensity);
   readonly fill = new HemisphereLight(LIGHT.fill.sky, LIGHT.fill.ground, LIGHT.fill.intensity);
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, shadowMapSize = 2048) {
     this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.mapSize.set(shadowMapSize, shadowMapSize);
     Object.assign(this.key.shadow.camera, { near: KEY_DISTANCE / 4, far: KEY_DISTANCE * 2 });
     // PCF with a radius gives the penumbra of a large softbox rather than a hard sun edge.
     this.key.shadow.radius = 5;
@@ -277,6 +278,33 @@ export function studioScene(): Scene {
   panel(new Vector3(0, 1, 0), 40, 40, new Color(0xffffff).multiplyScalar(0.6));
   panel(new Vector3(0, -1, 0.2), 60, 60, new Color(0x3a2a24).multiplyScalar(0.5));
   return scene;
+}
+
+export interface TextureLoadOptions {
+  maxSize?: number;
+  maxAnisotropy?: number;
+}
+
+/** Shrinks a texture on a 2D canvas when either side exceeds `maxSize`, reducing VRAM on lite devices. */
+export function downsampleTexture(texture: Texture, maxSize: number): void {
+  if (!Number.isFinite(maxSize) || maxSize <= 0) return;
+  const image = texture.image as { width?: number; height?: number; naturalWidth?: number; naturalHeight?: number } | undefined;
+  const width = image?.naturalWidth ?? image?.width ?? 0;
+  const height = image?.naturalHeight ?? image?.height ?? 0;
+  if (!image || Math.max(width, height) <= maxSize) return;
+  const scale = maxSize / Math.max(width, height);
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "medium";
+  ctx.drawImage(image as CanvasImageSource, 0, 0, w, h);
+  texture.image = canvas;
+  texture.needsUpdate = true;
 }
 
 /** Disposes geometry and materials under `root`. */

@@ -1,7 +1,9 @@
 import type { Lang } from "../content/types";
 import { deliveryAt, deliveryConstants, deliveryDuration } from "../physics/delivery";
+import { chooseProfile, readCapabilities } from "../scene/capability";
 import type { Region } from "../scene/fit";
 import { Stage } from "../scene/stage";
+import { STAGE } from "../scene/strings";
 import { loadFinishes } from "../scene/finish";
 import { loadTissue } from "../scene/tissue";
 import { PhysicsClient } from "./client";
@@ -61,7 +63,14 @@ export class Bench {
   /** Loads the needle models and builds the bench on `stage`; the view is not shown until the caller sets it. */
   static async create(stage: Stage, regionFor?: (width: number, height: number) => Region): Promise<Bench> {
     const base = import.meta.env.BASE_URL;
-    const view = await BenchScene.create(stage.environment, base, loadTissue(base, stage.renderer), loadFinishes(base, stage.renderer));
+    const lite = stage.profile === "lite";
+    const view = await BenchScene.create(
+      stage.environment,
+      base,
+      loadTissue(base, stage.renderer, lite ? { maxSize: 1024, maxAnisotropy: 4 } : {}),
+      loadFinishes(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 4 } : {}),
+      lite ? 1024 : 2048,
+    );
     if (regionFor) view.regionFor = regionFor;
     return new Bench(view, stage);
   }
@@ -353,26 +362,46 @@ export function mountInline(section: HTMLElement, lang: Lang, getLang: () => Lan
     if (figure) figure.after(host);
     else target.append(host);
   };
-  const fail = (reason: string) => {
-    console.warn(`bench off: ${reason}`);
+  const clearStage = () => {
     bench?.dispose();
     bench = null;
     stage?.dispose();
     stage = null;
-    host.replaceChildren(Object.assign(document.createElement("p"), { className: "bench-note", textContent: LAB.failed[getLang()] }));
   };
-  place(section);
-  try {
-    stage = new Stage(fail, frame);
-  } catch (error) {
-    fail(String(error));
-  }
-  if (stage) {
+  const fail = (reason: string) => {
+    console.warn(`bench off: ${reason}`);
+    clearStage();
+    const currentLang = getLang();
+    const note = Object.assign(document.createElement("p"), { className: "bench-note", textContent: LAB.failed[currentLang] });
+    const retry = Object.assign(document.createElement("button"), {
+      type: "button",
+      className: "bench-button",
+      textContent: STAGE.retry[currentLang],
+    });
+    retry.addEventListener("click", () => start());
+    host.replaceChildren(note, retry);
+  };
+  const start = () => {
+    if (disposed) return;
+    clearStage();
+    loading.textContent = LAB.loading[getLang()];
+    frame.replaceChildren(loading);
+    host.replaceChildren(frame);
+    try {
+      stage = new Stage(fail, {
+        container: frame,
+        profile: chooseProfile(readCapabilities()),
+        onRestore: () => start(),
+      });
+    } catch (error) {
+      fail(String(error));
+      return;
+    }
     const s = stage;
     s.tag.hidden = true;
     Bench.create(s)
       .then((created) => {
-        if (disposed) {
+        if (disposed || stage !== s) {
           created.dispose();
           return;
         }
@@ -382,8 +411,12 @@ export function mountInline(section: HTMLElement, lang: Lang, getLang: () => Lan
         s.start();
         created.attach(host, getLang());
       })
-      .catch((error: unknown) => fail(String(error)));
-  }
+      .catch((error: unknown) => {
+        if (stage === s) fail(String(error));
+      });
+  };
+  place(section);
+  start();
   return {
     attach(target, nextLang) {
       place(target);
@@ -391,8 +424,7 @@ export function mountInline(section: HTMLElement, lang: Lang, getLang: () => Lan
     },
     dispose() {
       disposed = true;
-      bench?.dispose();
-      stage?.dispose();
+      clearStage();
       host.remove();
     },
   };

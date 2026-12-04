@@ -4,6 +4,9 @@ import type { Localized } from "../content/types";
 export const STAGE = {
   notToScale: { zh: "示意，未按比例", en: "Illustrative, not to scale" },
   loading: { zh: "正在加载 3D 场景", en: "Loading the 3D scene" },
+  restoring: { zh: "正在恢复 3D 画面", en: "Restoring the 3D view" },
+  retry: { zh: "重新加载 3D", en: "Retry 3D" },
+  retryNote: { zh: "3D 场景未能加载，当前显示静态图。", en: "The 3D scene could not start; showing still images." },
   labels: {
     plaque: { zh: "银屑病斑块", en: "Psoriasis plaque" },
     drug: { zh: "药物颗粒", en: "Drug particles" },

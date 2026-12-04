@@ -14,6 +14,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import manifest from "../../../shared/tissue_textures.json";
+import { downsampleTexture, type TextureLoadOptions } from "./look";
 import { PERTURB_GLSL } from "./perturb";
 
 /**
@@ -43,16 +44,25 @@ export const NO_PLAQUE: PlaqueSpot = { x: 0, y: 0, radius: 0 };
 /** How the textures are laid on the skin, shared with the Blender stills (tissue.LOOK in tissue.py). */
 const LOOK = manifest.look;
 
-const cache = new Map<string, Promise<TissueTextures>>();
+const cache = new WeakMap<WebGLRenderer, Map<string, Promise<TissueTextures>>>();
 
-/** Loads the six maps once per page; views share them. */
-export function loadTissue(base: string, renderer: WebGLRenderer): Promise<TissueTextures> {
-  let loading = cache.get(base);
+/** Loads the six maps once per renderer; views on the same renderer share them. */
+export function loadTissue(base: string, renderer: WebGLRenderer, options: TextureLoadOptions = {}): Promise<TissueTextures> {
+  let byKey = cache.get(renderer);
+  if (!byKey) {
+    byKey = new Map();
+    cache.set(renderer, byKey);
+  }
+  const maxSize = options.maxSize ?? Infinity;
+  const maxAnisotropy = options.maxAnisotropy ?? 8;
+  const key = `${base}|${Number.isFinite(maxSize) ? maxSize : 0}|${maxAnisotropy}`;
+  let loading = byKey.get(key);
   if (!loading) {
     const loader = new TextureLoader();
-    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const anisotropy = Math.min(maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
     const load = async (name: string, kind: "color" | "normal", wrapDown: boolean): Promise<Texture> => {
       const texture = await loader.loadAsync(`${base}textures/${name}-${kind}.webp`);
+      downsampleTexture(texture, maxSize);
       texture.colorSpace = kind === "color" ? SRGBColorSpace : NoColorSpace;
       texture.wrapS = RepeatWrapping;
       texture.wrapT = wrapDown ? RepeatWrapping : ClampToEdgeWrapping;
@@ -66,8 +76,8 @@ export function loadTissue(base: string, renderer: WebGLRenderer): Promise<Tissu
       plaque,
       section,
     }));
-    cache.set(base, loading);
-    loading.catch(() => cache.delete(base));
+    byKey.set(key, loading);
+    loading.catch(() => byKey.delete(key));
   }
   return loading;
 }

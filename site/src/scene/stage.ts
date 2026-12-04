@@ -8,6 +8,7 @@ import {
   type Scene,
   type Texture,
 } from "three";
+import type { QualityProfile } from "./capability";
 import { fitToRegion, type Region } from "./fit";
 import { Governor, type Tier } from "./governor";
 import { disposeTree, studioScene } from "./look";
@@ -33,6 +34,12 @@ export interface View {
   dispose(): void;
 }
 
+export interface StageOptions {
+  container?: HTMLElement | null;
+  profile?: QualityProfile;
+  onRestore?: () => void;
+}
+
 /**
  * A canvas and its renderer, shared by every view. By default the canvas is fixed behind the text
  * and fills the window; given a `container`, it fills that element instead, for the bench on L0.
@@ -45,12 +52,19 @@ export class Stage {
   readonly renderer: WebGLRenderer;
   readonly environment: Texture;
   readonly governor = new Governor();
+  readonly profile: QualityProfile;
+  private readonly container: HTMLElement | null;
+  private readonly onRestore?: () => void;
+  private readonly maxPixelRatio: number;
   private view: View | null = null;
   private dirty = true;
   private frame = 0;
   private last = 0;
   private lastRendered = false;
   private running = false;
+  private contextLost = false;
+  private disposed = false;
+  private restoreTimer = 0;
   private debug: HTMLElement | null = null;
   /** In development, `?tier=hold` keeps full quality however slow the frames, for reviewing shots in a software renderer. */
   private readonly holdTier = import.meta.env.DEV && new URLSearchParams(window.location.search).get("tier") === "hold";
@@ -60,8 +74,14 @@ export class Stage {
 
   constructor(
     private readonly onFallback: (reason: string) => void,
-    private readonly container: HTMLElement | null = null,
+    options: StageOptions = {},
   ) {
+    this.container = options.container ?? null;
+    this.profile = options.profile ?? "full";
+    this.onRestore = options.onRestore;
+    this.maxPixelRatio = this.profile === "lite" ? 1.5 : 2;
+    const container = this.container;
+
     this.canvas = document.createElement("canvas");
     this.canvas.className = container ? "stage stage-inline" : "stage";
     this.canvas.setAttribute("aria-hidden", "true");
@@ -75,7 +95,7 @@ export class Stage {
     else document.body.prepend(this.canvas, this.overlay);
 
     // The canvas is transparent: the pool of light behind the subject is a CSS gradient under it,
-    // centred on the view's region (see --stage-x in styles.css), which costs no fill rate.
+    // centred on the view's region (see --stage-x / --stage-y in styles.css), which costs no fill rate.
     this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = SRGBColorSpace;
     // Neutral keeps the skin's hue and saturation and only rolls off the highlights.
@@ -86,7 +106,7 @@ export class Stage {
     this.renderer.setClearColor(0x000000, 0);
     // The storyboard dissolves and fills needles with clipping planes on their own materials.
     this.renderer.localClippingEnabled = true;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.maxPixelRatio));
     // A view can draw a frame in several passes; the debug panel counts them all (see tick).
     this.renderer.info.autoReset = false;
 
@@ -96,10 +116,9 @@ export class Stage {
     disposeTree(studio);
     pmrem.dispose();
 
-    this.canvas.addEventListener("webglcontextlost", (event) => {
-      event.preventDefault();
-      this.onFallback("context lost");
-    });
+    this.canvas.addEventListener("webglcontextlost", this.onContextLost);
+    this.canvas.addEventListener("webglcontextrestored", this.onContextRestored);
+    document.addEventListener("visibilitychange", this.onVisibility);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container ?? document.documentElement);
     this.resize();
@@ -142,6 +161,11 @@ export class Stage {
   }
 
   dispose(): void {
+    this.disposed = true;
+    clearTimeout(this.restoreTimer);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     this.stop();
     this.resizeObserver.disconnect();
     window.removeEventListener("keydown", this.toggleDebug);
@@ -151,6 +175,11 @@ export class Stage {
     this.canvas.remove();
     this.overlay.remove();
     this.debug?.remove();
+    if (!this.container) {
+      document.body.style.removeProperty("--stage-x");
+      document.body.style.removeProperty("--stage-y");
+      document.body.style.removeProperty("--stage-tag-bottom");
+    }
   }
 
   /** The drawing size in CSS pixels. */
@@ -166,18 +195,51 @@ export class Stage {
   }
 
   private applyTier(tier: Tier): void {
-    if (tier === "l0") {
-      this.onFallback("frame rate");
-      return;
-    }
-    if (tier === "pixelRatio1") this.renderer.setPixelRatio(1);
+    if (tier === "pixelRatio1") this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
     if (tier === "noShadows") this.renderer.shadowMap.enabled = false;
     this.view?.setTier(tier);
     this.resize();
   }
 
+  private readonly onContextLost = (event: Event): void => {
+    event.preventDefault();
+    if (this.disposed) return;
+    this.contextLost = true;
+    this.stop();
+    this.governor.reset();
+    this.lastRendered = false;
+    if (!document.hidden) this.armRestoreTimeout();
+  };
+
+  private readonly onContextRestored = (): void => {
+    if (this.disposed) return;
+    this.contextLost = false;
+    clearTimeout(this.restoreTimer);
+    if (this.onRestore) {
+      this.onRestore();
+    } else {
+      this.dirty = true;
+      this.start();
+    }
+  };
+
+  private readonly onVisibility = (): void => {
+    if (!this.contextLost || this.disposed) return;
+    if (document.hidden) clearTimeout(this.restoreTimer);
+    else this.armRestoreTimeout();
+  };
+
+  private armRestoreTimeout(): void {
+    clearTimeout(this.restoreTimer);
+    this.restoreTimer = window.setTimeout(() => {
+      if (this.contextLost && !document.hidden && !this.disposed) {
+        this.onFallback("context lost");
+      }
+    }, 8000);
+  }
+
   private readonly tick = (now: number): void => {
-    if (!this.running) return;
+    if (!this.running || this.contextLost) return;
     this.frame = requestAnimationFrame(this.tick);
     const dt = Math.min(0.1, (now - this.last) / 1000);
     const frameMs = now - this.last;
@@ -207,14 +269,19 @@ export class Stage {
     const camera = view.camera;
     camera.fov = fit.fov;
     camera.aspect = fit.aspect;
-    camera.setViewOffset(fit.fullWidth, fit.fullHeight, fit.offsetX, 0, fit.width, fit.height);
+    camera.setViewOffset(fit.fullWidth, fit.fullHeight, fit.offsetX, fit.offsetY, fit.width, fit.height);
     this.renderer.info.reset();
     if (view.render) view.render(this.renderer);
     else this.renderer.render(view.scene, camera);
     view.afterRender?.(width, height);
+    const top = region.top ?? 0;
+    const bottom = region.bottom ?? height;
     this.tag.style.transform = `translateX(${Math.round(region.left)}px)`;
     // The light pool and vignette in styles.css centre on the region; the canvas and overlay inherit this.
-    (this.container ?? document.body).style.setProperty("--stage-x", `${Math.round((region.left + region.right) / 2)}px`);
+    const target = this.container ?? document.body;
+    target.style.setProperty("--stage-x", `${Math.round((region.left + region.right) / 2)}px`);
+    target.style.setProperty("--stage-y", `${Math.round((top + bottom) / 2)}px`);
+    target.style.setProperty("--stage-tag-bottom", `${Math.max(0, Math.round(height - bottom))}px`);
     // Only consecutive rendered frames say anything about the frame rate.
     if (this.lastRendered) {
       const step = this.governor.sample(frameMs, now);
