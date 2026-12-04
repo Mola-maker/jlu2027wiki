@@ -96,9 +96,8 @@ class Swarm {
     material: Material,
     private readonly paths: Path[],
     private readonly travel = 0.45,
-    lite = false,
   ) {
-    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, lite ? 0 : 1), material, paths.length);
+    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 1), material, paths.length);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
   }
@@ -137,7 +136,7 @@ function strip(left: [number, number][], right: [number, number][], z: number): 
 
 interface Parts {
   root: Object3D;
-  finishes: NeedleFinishes | null;
+  finishes: NeedleFinishes;
   /** The material of the ingredient's particles, shared with section 1's drug. */
   drug: Material;
   /** The wireframe the ideas of section 6 are drawn in. */
@@ -294,7 +293,7 @@ export class StoryEffects {
         });
       }
     }
-    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.45, Boolean(this.parts.lite));
+    const swarm = new Swarm(this.parts.drug, paths);
     this.parts.root.add(swarm.mesh);
     this.add("s2", (frame) => swarm.set(stage(frame, 70, 98)));
   }
@@ -338,7 +337,7 @@ export class StoryEffects {
         size: 0.009 + 0.004 * random(),
       });
     }
-    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.4, Boolean(this.parts.lite));
+    const swarm = new Swarm(this.parts.drug, paths, 0.4);
     this.parts.root.add(swarm.mesh);
     this.add("s3", (frame) => {
       const out = withdrawn(frame, 19, 27);
@@ -358,7 +357,7 @@ export class StoryEffects {
     const shell = this.find("s3_coating");
     const chip = this.find("s3_chip_1");
     const coating = lookMaterial("coating", Boolean(this.parts.lite));
-    if (this.parts.finishes) addFinish(coating, this.parts.finishes, "coating");
+    addFinish(coating, this.parts.finishes, "coating");
     coating.transparent = true;
     shell.material = coating;
 
@@ -379,7 +378,7 @@ export class StoryEffects {
         size: 0.008 + 0.004 * random(),
       });
     }
-    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.5, Boolean(this.parts.lite));
+    const swarm = new Swarm(this.parts.drug, paths, 0.5);
     this.parts.root.add(swarm.mesh);
     this.add("s3", (frame) => {
       const release = stage(frame, 44, 58);
@@ -398,9 +397,9 @@ export class StoryEffects {
     const front = new Plane(new Vector3(0, 1, 0), -lineupTip);
     // Its own material: the clipping plane must not dissolve the patches' needles, which share the look's.
     const material = lookMaterial("polymer", Boolean(this.parts.lite));
-    if (this.parts.finishes) addFinish(material, this.parts.finishes, "polymer");
+    addFinish(material, this.parts.finishes, "polymer");
     material.clippingPlanes = [front];
-    material.clipShadows = !this.parts.lite;
+    material.clipShadows = true;
     needle.material = material;
 
     const random = rng(51);
@@ -420,7 +419,7 @@ export class StoryEffects {
         size: 0.008 + 0.004 * random(),
       });
     }
-    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.38, Boolean(this.parts.lite));
+    const swarm = new Swarm(this.parts.drug, paths, 0.38);
     this.parts.root.add(swarm.mesh);
     this.add("s3", (frame) => {
       const t = stage(frame, 70, 92);
@@ -453,7 +452,7 @@ export class StoryEffects {
         size: 0.009 + 0.004 * random(),
       });
     }
-    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.4, Boolean(this.parts.lite));
+    const swarm = new Swarm(this.parts.drug, paths, 0.4);
     this.parts.root.add(swarm.mesh);
     this.add("s3", (frame) => {
       const fill = stage(frame, 104, 113);
@@ -519,7 +518,7 @@ export class StoryEffects {
       });
     }
     const glow = new MeshBasicMaterial({ color: 0x9fc1f2, transparent: true, opacity: 0.85 });
-    const swarm = new Swarm(glow, this.parts.lite ? released.filter((_, i) => i % 2 === 0) : released, 0.45, Boolean(this.parts.lite));
+    const swarm = new Swarm(glow, released, 0.45);
     this.parts.root.add(swarm.mesh);
 
     // Sensing: the needles deep enough to reach interstitial fluid change colour; the rest do not.

@@ -204,8 +204,6 @@ export class MicroLevels {
   private streak: CanvasTexture | null = null;
   private readonly matrix = new Matrix4();
   private readonly point = new Vector3();
-  private readonly offset = new Vector3();
-  private readonly away = new Vector3();
   private readonly scale = new Vector3(1, 1, 1);
   private lastFrame = Number.NaN;
   private lowDetail = false;
@@ -232,12 +230,7 @@ export class MicroLevels {
     return this.levels.at(-1)?.opacity ?? 0;
   }
 
-  private lipidStep(): number {
-    if (this.lite) return this.lowDetail ? 4 : 3;
-    return this.lowDetail ? 2 : 1;
-  }
-
-  /** Reduces lipid instance count and skips ambient thermal jostle on lite/low quality tiers. */
+  /** Reduces lipid instance count and skips ambient thermal jostle only on the lowest governor tier. */
   setLowDetail(low: boolean): void {
     if (low === this.lowDetail) return;
     this.lowDetail = low;
@@ -245,11 +238,17 @@ export class MicroLevels {
     this.lastFrame = Number.NaN;
   }
 
+  private keepLipid(index: number): boolean {
+    if (this.lowDetail) return index % 2 === 0;
+    // On lite keep 2/3 of lipids (~1260 instances): visually dense with full thermal motion, -1/3 triangles.
+    return !this.lite || index % 3 !== 2;
+  }
+
   private resetStaticLipids(): void {
-    const step = this.lipidStep();
     for (const { mesh, items } of this.lipids) {
       let count = 0;
-      for (let i = 0; i < items.length; i += step) {
+      for (let i = 0; i < items.length; i++) {
+        if (!this.keepLipid(i)) continue;
         const item = items[i]!;
         mesh.setMatrixAt(count++, this.matrix.compose(item.position, item.quaternion, this.scale));
       }
@@ -365,7 +364,7 @@ export class MicroLevels {
       // The ground shades what is behind the level, so it goes first in the level's pass.
       if (material.blending === CustomBlending) mesh.renderOrder = -1;
       if (typeof mesh.userData.lamellae === "string") {
-        material.map = lamellaeTexture(JSON.parse(mesh.userData.lamellae) as Lamellae, this.lite ? 256 : 1024);
+        material.map = lamellaeTexture(JSON.parse(mesh.userData.lamellae) as Lamellae, this.lite ? 512 : 1024);
         this.textures.push(material.map);
       }
     }
@@ -384,12 +383,12 @@ export class MicroLevels {
       corners.map(([x, y]) => new Vector3(x, y, z)),
       0.00022,
     );
-    const segments = this.lite ? 160 : 480;
+    const segments = this.lite ? 320 : 480;
     const geometry = new TubeGeometry(path, segments, 0.00008, 6, false);
     const line = new MeshBasicMaterial({ color: PALETTE.cue, transparent: true, toneMapped: false });
     const tube = new Mesh(geometry, line);
     const glow = new MeshStandardMaterial({ color: PALETTE.drug, emissive: PALETTE.drug, emissiveIntensity: 0.5, roughness: 0.35, transparent: true });
-    const runner = new Mesh(new SphereGeometry(0.00021, this.lite ? 12 : 20, this.lite ? 8 : 14), glow);
+    const runner = new Mesh(new SphereGeometry(0.00021, this.lite ? 16 : 20, this.lite ? 12 : 14), glow);
     for (const mesh of [tube, runner]) {
       mesh.castShadow = mesh.receiveShadow = false;
       mesh.frustumCulled = false;
@@ -571,35 +570,54 @@ export class MicroLevels {
         movers.push({ position: lane.mesh.position, reach, reachSq: reach * reach });
       }
     }
-    const skipJostle = this.lite || this.lowDetail;
-    if (skipJostle && movers.length === 0) {
+    if (this.lowDetail && movers.length === 0) {
       if (!this.lipidsStatic) this.resetStaticLipids();
       return;
     }
     this.lipidsStatic = false;
-    const step = this.lipidStep();
-    const offset = this.offset;
-    const away = this.away;
+    const f08 = frame * 0.8;
+    const f11 = frame * 1.1;
+    const f06 = frame * 0.6;
+    const moverCount = movers.length;
+    // Rotation & unit scale never change per lipid, so we update only the translation column
+    // directly in the Float32Array (skipping ~1900 quaternion-to-matrix Matrix4.compose calls/frame).
     for (const { mesh, items } of this.lipids) {
+      const arr = mesh.instanceMatrix.array as Float32Array;
       let count = 0;
-      for (let i = 0; i < items.length; i += step) {
+      for (let i = 0; i < items.length; i++) {
+        if (!this.keepLipid(i)) continue;
         const item = items[i]!;
-        if (skipJostle) {
-          offset.set(0, 0, 0);
-        } else {
+        const px = item.position.x;
+        const py = item.position.y;
+        const pz = item.position.z;
+        let ox = 0;
+        let oy = 0;
+        let oz = 0;
+        if (!this.lowDetail) {
           const p = item.phase;
-          offset.set(0.05 * Math.sin(frame * 0.8 + p), 0.04 * Math.sin(frame * 1.1 + 2 * p), 0.03 * Math.sin(frame * 0.6 + 3 * p));
+          ox = 0.05 * Math.sin(f08 + p);
+          oy = 0.04 * Math.sin(f11 + 2 * p);
+          oz = 0.03 * Math.sin(f06 + 3 * p);
         }
-        for (const mover of movers) {
-          away.subVectors(item.position, mover.position);
-          const dSq = away.lengthSq();
+        for (let m = 0; m < moverCount; m++) {
+          const mover = movers[m]!;
+          const dx = px - mover.position.x;
+          const dy = py - mover.position.y;
+          const dz = pz - mover.position.z;
+          const dSq = dx * dx + dy * dy + dz * dz;
           if (dSq < mover.reachSq && dSq > 1e-12) {
             const d = Math.sqrt(dSq);
-            offset.addScaledVector(away, ((mover.reach - d) / d) * 0.85);
+            const push = ((mover.reach - d) / d) * 0.85;
+            ox += dx * push;
+            oy += dy * push;
+            oz += dz * push;
           }
         }
-        this.point.copy(item.position).add(offset);
-        mesh.setMatrixAt(count++, this.matrix.compose(this.point, item.quaternion, this.scale));
+        const base = count * 16;
+        arr[base + 12] = px + ox;
+        arr[base + 13] = py + oy;
+        arr[base + 14] = pz + oz;
+        count++;
       }
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;

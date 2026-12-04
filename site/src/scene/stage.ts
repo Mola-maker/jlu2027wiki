@@ -85,11 +85,9 @@ export class Stage {
     this.profile = options.profile ?? "full";
     this.onRestore = options.onRestore;
     const lite = this.profile === "lite";
-    this.maxPixelRatio = lite ? 1 : 2;
-    if (lite) {
-      // Lite starts at DPR 1 without shadows, so the governor only needs to step down to "low" if still slow.
-      this.governor.tier = 2;
-    }
+    // Keep 1.25x DPR + MSAA on mobile so edges and textures stay crisp (~31% fewer pixels than 1.5x),
+    // while skipping the second full-scene shadow pass + multi-tap PCF lookup.
+    this.maxPixelRatio = lite ? 1.25 : 2;
     const container = this.container;
 
     this.canvas = document.createElement("canvas");
@@ -108,9 +106,9 @@ export class Stage {
     // centred on the view's region (see --stage-x / --stage-y in styles.css), which costs no fill rate.
     this.renderer = new WebGLRenderer({
       canvas: this.canvas,
-      antialias: !lite,
+      antialias: true,
       alpha: true,
-      powerPreference: lite ? "default" : "high-performance",
+      powerPreference: "high-performance",
     });
     this.renderer.outputColorSpace = SRGBColorSpace;
     // Neutral keeps the skin's hue and saturation and only rolls off the highlights.
@@ -221,6 +219,11 @@ export class Stage {
   }
 
   private applyTier(tier: Tier): void {
+    // Lite already starts without shadows; skip the no-op "noShadows" step straight to "low".
+    if (tier === "noShadows" && this.profile === "lite" && this.governor.tier === 2) {
+      this.governor.tier = 3;
+      tier = this.governor.name;
+    }
     if (tier === "pixelRatio1") this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
     if (tier === "noShadows") this.renderer.shadowMap.enabled = false;
     this.view?.setTier(tier);

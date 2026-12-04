@@ -77,6 +77,10 @@ export class Slab {
     this.plane = Float32Array.from(plane);
     this.onTop = Uint8Array.from(top);
     this.positions = new Float32Array(top.length * 3);
+    for (let v = 0; v < top.length; v++) {
+      this.positions[3 * v] = this.plane[2 * v]!;
+      this.positions[3 * v + 2] = -this.plane[2 * v + 1]!;
+    }
     this.geometry.setAttribute("position", new BufferAttribute(this.positions, 3));
     this.geometry.setIndex(indices);
     this.colors = vertexColors ? new Float32Array(top.length * 3).fill(1) : null;
@@ -84,33 +88,53 @@ export class Slab {
     this.mesh = new Mesh(this.geometry, material);
   }
 
+  private constantDepthKey = "";
+
   /**
    * Moves the vertices onto the `top` and `bottom` fields. With `shadeTop`, normals come from that
-   * field instead, so a relief can show in the lighting without moving the surface. With `surface`,
-   * each vertex's depth below that field goes into the `skinDepth` attribute the tissue textures read.
+   * field instead, so a relief can show in the lighting without moving the surface. With `surface`
+   * or constant `depth: [topDepth, bottomDepth]`, each vertex's depth below the skin surface goes
+   * into the `skinDepth` attribute the tissue textures read.
    */
-  update(topFn: HeightFn, bottomFn: HeightFn, options: { shadeTop?: HeightFn; surface?: HeightFn } = {}): void {
-    const { shadeTop, surface } = options;
+  update(
+    topFn: HeightFn,
+    bottomFn: HeightFn,
+    options: { shadeTop?: HeightFn; surface?: HeightFn; depth?: readonly [number, number] } = {},
+  ): void {
+    const { shadeTop, surface, depth: constDepth } = options;
+    const n = this.onTop.length;
     const fill = (topField: HeightFn) => {
-      for (let v = 0; v < this.onTop.length; v++) {
+      for (let v = 0; v < n; v++) {
         const x = this.plane[2 * v]!;
         const y = this.plane[2 * v + 1]!;
-        this.positions[3 * v] = x;
         this.positions[3 * v + 1] = this.onTop[v] ? topField(x, y) : bottomFn(x, y);
-        this.positions[3 * v + 2] = -y;
       }
     };
     fill(shadeTop ?? topFn);
     this.geometry.computeVertexNormals();
     if (shadeTop) fill(topFn);
     this.geometry.getAttribute("position").needsUpdate = true;
-    if (surface) {
+    if (constDepth) {
+      const key = `${constDepth[0]},${constDepth[1]}`;
+      if (key !== this.constantDepthKey) {
+        this.constantDepthKey = key;
+        let depth = this.geometry.getAttribute("skinDepth") as BufferAttribute | undefined;
+        if (!depth) {
+          depth = new BufferAttribute(new Float32Array(n), 1);
+          this.geometry.setAttribute("skinDepth", depth);
+        }
+        const [dTop, dBot] = constDepth;
+        for (let v = 0; v < n; v++) depth.array[v] = this.onTop[v] ? dTop : dBot;
+        depth.needsUpdate = true;
+      }
+    } else if (surface) {
+      this.constantDepthKey = "";
       let depth = this.geometry.getAttribute("skinDepth") as BufferAttribute | undefined;
       if (!depth) {
-        depth = new BufferAttribute(new Float32Array(this.onTop.length), 1);
+        depth = new BufferAttribute(new Float32Array(n), 1);
         this.geometry.setAttribute("skinDepth", depth);
       }
-      for (let v = 0; v < this.onTop.length; v++) {
+      for (let v = 0; v < n; v++) {
         depth.array[v] = surface(this.plane[2 * v]!, this.plane[2 * v + 1]!) - this.positions[3 * v + 1]!;
       }
       depth.needsUpdate = true;

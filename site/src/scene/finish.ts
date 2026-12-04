@@ -155,14 +155,22 @@ vec2 cutUv = vec2(finishRel.x / finishTiles.z + 0.5, finishAlong / finishTiles.w
 vec2 cutDx = dFdx(cutUv);
 vec2 cutDy = dFdy(cutUv);
 // A cut face lies on the plane through the axis and faces across it.
+// Explicit gradients allow branching without mipmap seam artifacts, halving texture fetches per fragment.
 float finishIsCut = abs(finishRel.z) < 0.0015 && abs(normalize(vFinishN).z) > 0.95 ? 1.0 : 0.0;
-vec4 finishDetail = mix(textureGrad(finishSide, sideUv, sideDx, sideDy), textureGrad(finishCut, cutUv, cutDx, cutDy), finishIsCut);
-vec3 finishMapN = mix(
-  textureGrad(finishSideNormal, sideUv, sideDx, sideDy).xyz,
-  textureGrad(finishCutNormal, cutUv, cutDx, cutDy).xyz,
-  finishIsCut
-) * 2.0 - 1.0;
-vec2 finishSt0 = mix(sideDx, cutDx, finishIsCut);
-vec2 finishSt1 = mix(sideDy, cutDy, finishIsCut);
+vec4 finishDetail;
+vec3 finishMapN;
+vec2 finishSt0;
+vec2 finishSt1;
+if (finishIsCut > 0.5) {
+  finishDetail = textureGrad(finishCut, cutUv, cutDx, cutDy);
+  finishMapN = textureGrad(finishCutNormal, cutUv, cutDx, cutDy).xyz * 2.0 - 1.0;
+  finishSt0 = cutDx;
+  finishSt1 = cutDy;
+} else {
+  finishDetail = textureGrad(finishSide, sideUv, sideDx, sideDy);
+  finishMapN = textureGrad(finishSideNormal, sideUv, sideDx, sideDy).xyz * 2.0 - 1.0;
+  finishSt0 = sideDx;
+  finishSt1 = sideDy;
+}
 diffuseColor.rgb *= 2.0 * finishDetail.r;
 `;

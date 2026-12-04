@@ -185,6 +185,7 @@ const S3_NEEDLES = new Set(["s3_solid", "s3_coated", "s3_coating", "s3_dissolvin
 
 export interface StoryOptions {
   shadowMapSize?: number;
+  shadowRadius?: number;
   lite?: boolean;
 }
 
@@ -231,7 +232,7 @@ export class StoryView implements View {
     url: string,
     environment: Texture,
     tissue: Promise<TissueTextures>,
-    finishes: Promise<NeedleFinishes | null>,
+    finishes: Promise<NeedleFinishes>,
     overlay: HTMLElement,
     lang: Lang,
     options: StoryOptions = {},
@@ -246,7 +247,7 @@ export class StoryView implements View {
     extras: StoryExtras,
     environment: Texture,
     tissue: TissueTextures,
-    finishes: NeedleFinishes | null,
+    finishes: NeedleFinishes,
     overlay: HTMLElement,
     lang: Lang,
     options: StoryOptions = {},
@@ -257,7 +258,7 @@ export class StoryView implements View {
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.85;
     this.scene.add(root);
-    this.rig = new Rig(this.scene, options.shadowMapSize ?? 2048, !this.lite);
+    this.rig = new Rig(this.scene, options.shadowMapSize ?? 2048, options.shadowRadius ?? 5, !this.lite);
     // The micro levels are drawn on layers of their own, and three leaves out lights that are not on the camera's layers.
     for (const light of [this.rig.key, this.rig.rim, this.rig.fill]) light.layers.enableAll();
 
@@ -282,15 +283,15 @@ export class StoryView implements View {
     root.traverse((object) => {
       const mesh = object as Mesh;
       if (!mesh.isMesh || inMicro(mesh)) return;
-      mesh.castShadow = !this.lite;
-      mesh.receiveShadow = !this.lite;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       if (mesh.name.startsWith("tpl_")) templates.set(mesh.name, mesh);
       if (mesh.name.startsWith("skin_")) skinBox.expandByObject(mesh);
       if (mesh.name.startsWith("skin_")) setSkinDepth(mesh.geometry, plaqueSkin);
       if (mesh.name.startsWith("s3_skin_")) setSkinDepth(mesh.geometry, () => 0);
       // Templates stand tip down; section 3's needles are all cut in half.
-      if (finishes && mesh.name.startsWith("tpl_")) fitNeedleAxis(mesh.geometry, mesh.name.endsWith("_half"));
-      if (finishes && S3_NEEDLES.has(mesh.name)) fitNeedleAxis(mesh.geometry, true);
+      if (mesh.name.startsWith("tpl_")) fitNeedleAxis(mesh.geometry, mesh.name.endsWith("_half"));
+      if (S3_NEEDLES.has(mesh.name)) fitNeedleAxis(mesh.geometry, true);
       if (mesh.name.startsWith("idea_")) {
         mesh.material = mesh.name === "idea_sensing" ? wire : haze;
         mesh.castShadow = false;
@@ -324,16 +325,14 @@ export class StoryView implements View {
       return { mesh, solid: mesh.material as Material, clear: seeThrough(role, layer) };
     });
     this.xrayPairs = xray;
-    if (finishes) {
-      addFinish(dressed("polymer"), finishes, "polymer");
-      addFinish(dressed("polymerSection"), finishes, "polymer");
-      addFinish(dressed("steelSection"), finishes, "steel");
-      addFinish(dressed("coating"), finishes, "coating");
-    }
+    addFinish(dressed("polymer"), finishes, "polymer");
+    addFinish(dressed("polymerSection"), finishes, "polymer");
+    addFinish(dressed("steelSection"), finishes, "steel");
+    addFinish(dressed("coating"), finishes, "coating");
     // Seen from above against the skin, the flexible backing needs more body than the bench's clear
     // film: at half opacity its wrinkles hardly shade.
     dressed("film").opacity = 0.88;
-    // One table per set on full devices; lite skips shadows so the CSS radial light pool stands in directly.
+    // One table per set on full devices; lite skips shadows so the CSS light pool stands in without overdraw.
     this.floors = this.lite
       ? []
       : [new Vector2(0, 0), new Vector2(LINEUP_CENTRE.x, LINEUP_CENTRE.z)].map((centre) => {
@@ -390,7 +389,7 @@ export class StoryView implements View {
 
     const sheet = root.getObjectByName("patch_flex") as Mesh | undefined;
     const template = templates.get("tpl_full");
-    this.flex = sheet && template ? new FlexNeedles(sheet, template, accent, extras.drapeFrames, !this.lite) : null;
+    this.flex = sheet && template ? new FlexNeedles(sheet, template, accent, extras.drapeFrames, true) : null;
 
     this.mixer = new AnimationMixer(root);
     for (const clip of clips) {
@@ -516,29 +515,40 @@ export class StoryView implements View {
       await waitQuiet();
     };
 
-    // Collect hidden top-level animated subtrees on layer 0.
+    // Collect every hidden object on layer 0 (including effects meshes and second floor) so no
+    // later section or beat triggers synchronous shader compilation during scrolling.
     const hiddenLayer0: Object3D[] = [];
-    for (const object of this.animated) {
-      if (!object.visible) hiddenLayer0.push(object);
-    }
+    this.scene.traverse((object) => {
+      if (object === this.scene || object.name.startsWith("tpl_") || inMicro(object)) return;
+      if (!object.visible && ((object as Mesh).isMesh || object.children.length > 0)) {
+        hiddenLayer0.push(object);
+      }
+    });
 
     const compileChunk = async (objects: Object3D[], layer: number): Promise<void> => {
       if (isAborted() || objects.length === 0) return;
-      const saved = objects.map((obj) => obj.visible);
+      const saved: { obj: Object3D; visible: boolean }[] = [];
+      for (const obj of objects) {
+        for (let cur: Object3D | null = obj; cur && cur !== this.scene; cur = cur.parent) {
+          if (!cur.visible) {
+            saved.push({ obj: cur, visible: false });
+            cur.visible = true;
+          }
+        }
+      }
       const prevMask = this.camera.layers.mask;
-      for (const obj of objects) obj.visible = true;
       this.camera.layers.set(layer);
       // compileAsync synchronously traverses and kicks off GL program compilation before returning its promise.
       const pending = Promise.all(objects.map((obj) => renderer.compileAsync(obj, this.camera, this.scene)));
-      for (let i = 0; i < objects.length; i++) objects[i]!.visible = saved[i]!;
+      for (const item of saved) item.obj.visible = item.visible;
       this.camera.layers.mask = prevMask;
       await pending;
     };
 
-    for (let i = 0; i < hiddenLayer0.length; i++) {
+    for (let i = 0; i < hiddenLayer0.length; i += 2) {
       await yieldSlice();
       if (isAborted()) return;
-      await compileChunk([hiddenLayer0[i]!], 0);
+      await compileChunk(hiddenLayer0.slice(i, i + 2), 0);
     }
 
     for (const layer of this.micro.layerNumbers) {
@@ -680,8 +690,8 @@ export class StoryView implements View {
       if (!template) throw new Error(`story.glb: ${patch.name} uses missing template ${name}`);
       const mesh = new InstancedMesh(template.geometry, isAccent === "1" ? accent : template.material, positions.length);
       positions.forEach((p, i) => mesh.setMatrixAt(i, new Matrix4().makeTranslation(p)));
-      mesh.castShadow = !this.lite;
-      mesh.receiveShadow = !this.lite;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       patch.add(mesh);
     }
   }

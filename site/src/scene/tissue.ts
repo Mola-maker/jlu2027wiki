@@ -25,10 +25,9 @@ import { PERTURB_GLSL } from "./perturb";
  * surface, which every skin mesh carries in a `skinDepth` attribute.
  */
 export interface TissueTextures {
-  surface: [color: Texture, normal: Texture | null];
+  surface: [color: Texture, normal: Texture];
   plaque: [color: Texture, normal: Texture];
-  section: [color: Texture, normal: Texture | null];
-  lite?: boolean;
+  section: [color: Texture, normal: Texture];
 }
 
 export type TissueLayer = "surface" | "viableEpidermis" | "dermis";
@@ -55,14 +54,15 @@ export function loadTissue(base: string, renderer: WebGLRenderer, options: Textu
     cache.set(renderer, byKey);
   }
   const maxSize = options.maxSize ?? Infinity;
+  const normalMaxSize = options.normalMaxSize ?? maxSize;
   const maxAnisotropy = options.maxAnisotropy ?? 8;
-  const lite = Boolean(options.lite);
-  const key = `${base}|${Number.isFinite(maxSize) ? maxSize : 0}|${maxAnisotropy}|${lite ? 1 : 0}`;
+  const key = `${base}|${Number.isFinite(maxSize) ? maxSize : 0}|${Number.isFinite(normalMaxSize) ? normalMaxSize : 0}|${maxAnisotropy}`;
   let loading = byKey.get(key);
   if (!loading) {
     const loader = new TextureLoader();
     const anisotropy = Math.min(maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
-    const load = async (name: string, kind: "color" | "normal", wrapDown: boolean, cap = maxSize): Promise<Texture> => {
+    const load = async (name: string, kind: "color" | "normal", wrapDown: boolean): Promise<Texture> => {
+      const cap = kind === "normal" ? normalMaxSize : maxSize;
       const texture = await loadOptimizedTexture(`${base}textures/${name}-${kind}.webp`, loader, cap);
       texture.colorSpace = kind === "color" ? SRGBColorSpace : NoColorSpace;
       texture.wrapS = RepeatWrapping;
@@ -70,30 +70,13 @@ export function loadTissue(base: string, renderer: WebGLRenderer, options: Textu
       texture.anisotropy = anisotropy;
       return texture;
     };
-    if (lite) {
-      // Lite skips surface & section normal maps (saving ~930 KB download + 2 texture fetches + dFdx/dFdy).
-      // plaque-normal is kept at 256px because its alpha channel carries the scale coverage mask.
-      const plaqueMaskSize = Math.min(maxSize, 256);
-      loading = Promise.all([
-        load("surface", "color", true),
-        load("plaque", "color", true),
-        load("plaque", "normal", true, plaqueMaskSize),
-        load("section", "color", false),
-      ]).then(([surfaceColor, plaqueColor, plaqueMask, sectionColor]) => ({
-        surface: [surfaceColor, null],
-        plaque: [plaqueColor, plaqueMask],
-        section: [sectionColor, null],
-        lite: true,
-      }));
-    } else {
-      const pair = (name: string, wrapDown: boolean) =>
-        Promise.all([load(name, "color", wrapDown), load(name, "normal", wrapDown)]) as Promise<[Texture, Texture]>;
-      loading = Promise.all([pair("surface", true), pair("plaque", true), pair("section", false)]).then(([surface, plaque, section]) => ({
-        surface,
-        plaque,
-        section,
-      }));
-    }
+    const pair = (name: string, wrapDown: boolean) =>
+      Promise.all([load(name, "color", wrapDown), load(name, "normal", wrapDown)]) as Promise<[Texture, Texture]>;
+    loading = Promise.all([pair("surface", true), pair("plaque", true), pair("section", false)]).then(([surface, plaque, section]) => ({
+      surface,
+      plaque,
+      section,
+    }));
     byKey.set(key, loading);
     loading.catch(() => byKey.delete(key));
   }
@@ -123,14 +106,15 @@ export interface TissueControls {
 export function addTissue(material: MeshStandardMaterial, textures: TissueTextures, layer: TissueLayer, plaque: PlaqueSpot = NO_PLAQUE): TissueControls {
   const tiles = manifest.tiles;
   const controls: TissueControls = { plaque: new Vector3(plaque.x, plaque.y, plaque.radius) };
-  const lite = Boolean(textures.lite);
   material.color.set(0xffffff);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       tissueSurface: { value: textures.surface[0] },
+      tissueSurfaceNormal: { value: textures.surface[1] },
       tissuePlaque: { value: textures.plaque[0] },
       tissuePlaqueNormal: { value: textures.plaque[1] },
       tissueSection: { value: textures.section[0] },
+      tissueSectionNormal: { value: textures.section[1] },
       tissueTiles: { value: new Vector4(tiles.surface.width, tiles.plaque.width, tiles.section.width, tiles.section.height) },
       tissuePlaqueSpot: { value: controls.plaque },
       tissueErythema: { value: new Color(...LOOK.erythema) },
@@ -140,16 +124,7 @@ export function addTissue(material: MeshStandardMaterial, textures: TissueTextur
       tissueTopBlend: { value: [...LOOK.topBlend] },
       tissueFoldFrom: { value: LOOK.foldFrom },
     });
-    if (!lite) {
-      Object.assign(shader.uniforms, {
-        tissueSurfaceNormal: { value: textures.surface[1] },
-        tissueSectionNormal: { value: textures.section[1] },
-      });
-    }
-    const defines: Record<string, string | number | boolean> = { ...shader.defines };
-    if (layer === "surface") defines.TISSUE_TOP = "";
-    if (lite) defines.TISSUE_LITE = "";
-    shader.defines = defines;
+    if (layer === "surface") shader.defines = { ...shader.defines, TISSUE_TOP: "" };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -169,28 +144,21 @@ vTissueDepth = skinDepth;`,
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${TISSUE_PARS}`)
       .replace("#include <color_fragment>", TISSUE_COLOR)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = tissueRoughness;");
-    if (!lite) {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <normal_fragment_maps>",
-        "#include <normal_fragment_maps>\nnormal = perturbProjected(normal, tissueMapN, dFdx(tissueUv), dFdy(tissueUv), faceDirection);",
-      );
-    }
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = tissueRoughness;")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = perturbProjected(normal, tissueMapN, dFdx(tissueUv), dFdy(tissueUv), faceDirection);");
   };
-  material.customProgramCacheKey = () => `${layer === "surface" ? "tissue-top" : "tissue-cut"}${lite ? "-lite" : ""}`;
+  material.customProgramCacheKey = () => (layer === "surface" ? "tissue-top" : "tissue-cut");
   material.needsUpdate = true;
   return controls;
 }
 
 const TISSUE_PARS = /* glsl */ `
 uniform sampler2D tissueSurface;
+uniform sampler2D tissueSurfaceNormal;
 uniform sampler2D tissuePlaque;
 uniform sampler2D tissuePlaqueNormal;
 uniform sampler2D tissueSection;
-#ifndef TISSUE_LITE
-uniform sampler2D tissueSurfaceNormal;
 uniform sampler2D tissueSectionNormal;
-#endif
 uniform vec4 tissueTiles;
 uniform vec3 tissuePlaqueSpot;
 uniform vec3 tissueErythema;
@@ -203,9 +171,7 @@ varying vec3 vTissueP;
 varying vec3 vTissueN;
 varying float vTissueDepth;
 
-#ifndef TISSUE_LITE
-${PERTURB_GLSL}
-#endif`;
+${PERTURB_GLSL}`;
 
 const TISSUE_COLOR = /* glsl */ `
 vec3 tissueAxis = normalize(vTissueN);
@@ -218,38 +184,38 @@ float tissueFolded = mod(max(tissueDepth - tissueFoldFrom, 0.0), 2.0 * tissueSpa
 tissueFolded = min(tissueDepth, tissueFoldFrom) + tissueSpan - abs(tissueFolded - tissueSpan);
 vec2 tissueUv = vec2(tissueAlong / tissueTiles.z, 1.0 - tissueFolded / tissueTiles.w);
 vec4 tissueSample = texture2D(tissueSection, tissueUv);
-#ifndef TISSUE_LITE
 vec3 tissueMapN = texture2D(tissueSectionNormal, tissueUv).xyz * 2.0 - 1.0;
-#endif
 vec3 tissueColor = tissueSample.rgb * mix(1.0 - tissueShade.y, 1.0, exp(-tissueDepth / tissueShade.x));
 float tissueRoughness = tissueSample.a;
 #ifdef TISSUE_TOP
-  // Texture lookups stay outside any branch, so their mip levels are defined.
+  // Texture lookups stay outside any non-uniform branch, so their mip levels are defined.
   vec2 tissuePlane = vec2(vTissueP.x, -vTissueP.z);
   vec2 surfaceUv = tissuePlane / tissueTiles.x;
-  vec2 plaqueUv = tissuePlane / tissueTiles.y;
   vec4 skinSample = texture2D(tissueSurface, surfaceUv);
-  vec4 scaleSample = texture2D(tissuePlaque, plaqueUv);
-  vec4 scaleN = texture2D(tissuePlaqueNormal, plaqueUv);
-  #ifndef TISSUE_LITE
   vec3 skinN = texture2D(tissueSurfaceNormal, surfaceUv).xyz * 2.0 - 1.0;
-  #endif
   float radius = tissuePlaqueSpot.z;
-  float rho = distance(tissuePlane, tissuePlaqueSpot.xy);
-  // A plaque is sharply bordered; its scale thins out a little inside the border.
-  float onPlaque = radius > 0.0 ? 1.0 - smoothstep(tissueRim.x * radius, tissueRim.y * radius, rho) : 0.0;
-  float cover = radius > 0.0 ? scaleN.a * (1.0 - smoothstep(tissueScaleFade.x * radius, tissueScaleFade.y * radius, rho)) : 0.0;
-  vec3 topColor = mix(skinSample.rgb * mix(vec3(1.0), tissueErythema, onPlaque), scaleSample.rgb, cover);
-  float topRoughness = mix(skinSample.a, scaleSample.a, cover);
+  vec3 topColor = skinSample.rgb;
+  float topRoughness = skinSample.a;
+  vec3 topN = skinN;
+  // Uniform branch: flat skin without a plaque skips two plaque texture fetches per pixel.
+  if (radius > 0.0) {
+    vec2 plaqueUv = tissuePlane / tissueTiles.y;
+    vec4 scaleSample = texture2D(tissuePlaque, plaqueUv);
+    vec4 scaleN = texture2D(tissuePlaqueNormal, plaqueUv);
+    float rho = distance(tissuePlane, tissuePlaqueSpot.xy);
+    // A plaque is sharply bordered; its scale thins out a little inside the border.
+    float onPlaque = 1.0 - smoothstep(tissueRim.x * radius, tissueRim.y * radius, rho);
+    float cover = scaleN.a * (1.0 - smoothstep(tissueScaleFade.x * radius, tissueScaleFade.y * radius, rho));
+    topColor = mix(skinSample.rgb * mix(vec3(1.0), tissueErythema, onPlaque), scaleSample.rgb, cover);
+    topRoughness = mix(skinSample.a, scaleSample.a, cover);
+    topN = normalize(mix(skinN, scaleN.xyz * 2.0 - 1.0, cover));
+  }
   // Blended rather than switched, so a steep dent wall does not show a seam.
   float isTop = smoothstep(tissueTopBlend.x, tissueTopBlend.y, tissueAxis.y);
   tissueUv = mix(tissueUv, surfaceUv, isTop);
   tissueColor = mix(tissueColor, topColor, isTop);
   tissueRoughness = mix(tissueRoughness, topRoughness, isTop);
-  #ifndef TISSUE_LITE
-  vec3 topN = normalize(mix(skinN, scaleN.xyz * 2.0 - 1.0, cover));
   tissueMapN = mix(tissueMapN, topN, isTop);
-  #endif
 #endif
 #ifdef USE_COLOR
   // Vertex colours are an overlay, such as the bench's heat map: white shows the skin, any other

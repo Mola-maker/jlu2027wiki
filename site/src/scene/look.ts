@@ -65,13 +65,13 @@ export class Rig {
   readonly rim = new DirectionalLight(LIGHT.rim.color, LIGHT.rim.intensity);
   readonly fill = new HemisphereLight(LIGHT.fill.sky, LIGHT.fill.ground, LIGHT.fill.intensity);
 
-  constructor(scene: Scene, shadowMapSize = 2048, castShadow = true) {
+  constructor(scene: Scene, shadowMapSize = 2048, shadowRadius = 5, castShadow = true) {
     this.key.castShadow = castShadow;
     if (castShadow) {
       this.key.shadow.mapSize.set(shadowMapSize, shadowMapSize);
       Object.assign(this.key.shadow.camera, { near: KEY_DISTANCE / 4, far: KEY_DISTANCE * 2 });
       // PCF with a radius gives the penumbra of a large softbox rather than a hard sun edge.
-      this.key.shadow.radius = 5;
+      this.key.shadow.radius = shadowRadius;
       this.key.shadow.bias = -0.0002;
       this.key.shadow.normalBias = 0.012;
     }
@@ -166,8 +166,8 @@ export type Role =
 
 /**
  * The material for each part of the scene. Both views build theirs here, so they match.
- * On `lite` devices, returns a `MeshStandardMaterial` (skipping sheen/clearcoat/ior) to cut
- * shader compile time and fragment cost significantly while keeping the same colour and lighting.
+ * On `lite`, uses `MeshStandardMaterial` with tuned roughness and `envMapIntensity` to keep
+ * specular highlights and surface look close to `MeshPhysicalMaterial` at half the fragment cost.
  */
 export function lookMaterial(role: Role, lite = false): MeshStandardMaterial {
   const m = lite ? new MeshStandardMaterial({ name: `look_${role}` }) : new MeshPhysicalMaterial({ name: `look_${role}` });
@@ -201,20 +201,20 @@ export function lookMaterial(role: Role, lite = false): MeshStandardMaterial {
       m.color.copy(PALETTE.backing);
       break;
     case "film":
-      Object.assign(m, { roughness: 0.12, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide });
-      if (phys) Object.assign(phys, { clearcoat: 1, clearcoatRoughness: 0.08 });
+      Object.assign(m, { roughness: 0.1, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, envMapIntensity: lite ? 1.25 : 1 });
+      if (phys) Object.assign(phys, { roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 });
       m.color.copy(PALETTE.film);
       break;
     case "polymer":
       // Drawn as clear plastic: thin, glossy, mostly see-through, bright at grazing angles.
-      Object.assign(m, { roughness: 0.08, transparent: true, opacity: 0.72, envMapIntensity: 1.2 });
+      Object.assign(m, { roughness: 0.06, transparent: true, opacity: 0.72, envMapIntensity: lite ? 1.45 : 1.2 });
       if (phys) Object.assign(phys, { roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.04, ior: 1.5, specularIntensity: 1 });
       m.color.copy(PALETTE.polymer);
       break;
     case "polymerSection":
       // A sawn face is frosted: it scatters the front light instead of mirroring the dark room.
-      Object.assign(m, { roughness: 0.38, transparent: true, opacity: 0.9, envMapIntensity: 1.1 });
-      if (phys) Object.assign(phys, { clearcoat: 0.3, clearcoatRoughness: 0.3 });
+      Object.assign(m, { roughness: 0.36, transparent: true, opacity: 0.9, envMapIntensity: 1.1 });
+      if (phys) Object.assign(phys, { roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 });
       m.color.copy(PALETTE.polymer);
       break;
     case "steel":
@@ -227,23 +227,23 @@ export function lookMaterial(role: Role, lite = false): MeshStandardMaterial {
       m.color.copy(PALETTE.steel);
       break;
     case "coating":
-      m.roughness = 0.26;
+      Object.assign(m, { roughness: 0.26, envMapIntensity: lite ? 1.15 : 1 });
       if (phys) Object.assign(phys, { roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2 });
       m.color.copy(PALETTE.coating);
       break;
     case "fluid":
-      Object.assign(m, { roughness: 0.08, transparent: true, opacity: 0.78 });
+      Object.assign(m, { roughness: 0.06, transparent: true, opacity: 0.78, envMapIntensity: lite ? 1.35 : 1 });
       if (phys) Object.assign(phys, { roughness: 0.05, clearcoat: 1 });
       m.color.copy(PALETTE.fluid);
       break;
     case "ointment":
-      Object.assign(m, { roughness: 0.08, transparent: true, opacity: 0.55, depthWrite: false });
-      if (phys) Object.assign(phys, { roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 });
+      Object.assign(m, { roughness: 0.06, transparent: true, opacity: 0.55, depthWrite: false, envMapIntensity: lite ? 1.35 : 1 });
+      if (phys) Object.assign(phys, { clearcoat: 1, clearcoatRoughness: 0.03 });
       m.color.copy(PALETTE.ointment);
       break;
     case "drug":
-      m.roughness = 0.3;
-      if (phys) Object.assign(phys, { roughness: 0.35, clearcoat: 0.5 });
+      m.roughness = lite ? 0.28 : 0.35;
+      if (phys) Object.assign(phys, { clearcoat: 0.5 });
       m.color.copy(PALETTE.drug);
       break;
     case "accent":
@@ -300,8 +300,8 @@ export function studioScene(lite = false): Scene {
 
 export interface TextureLoadOptions {
   maxSize?: number;
+  normalMaxSize?: number;
   maxAnisotropy?: number;
-  lite?: boolean;
 }
 
 /**

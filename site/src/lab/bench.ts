@@ -68,9 +68,9 @@ export class Bench {
     const view = await BenchScene.create(
       stage.environment,
       base,
-      loadTissue(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 1, lite: true } : {}),
-      lite ? Promise.resolve(null) : loadFinishes(base, stage.renderer),
-      { shadowMapSize: lite ? 512 : 2048, lite },
+      loadTissue(base, stage.renderer, lite ? { maxSize: 1024, normalMaxSize: 512, maxAnisotropy: 4 } : {}),
+      loadFinishes(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 4 } : {}),
+      { shadowMapSize: lite ? 512 : 2048, shadowRadius: lite ? 2 : 5, lite },
     );
     if (regionFor) view.regionFor = regionFor;
     return new Bench(view, stage);

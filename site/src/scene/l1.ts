@@ -19,8 +19,8 @@ const KEEP_DISTANCE_LITE = 1;
 const MIN_REGION = 320;
 /** Seconds the camera takes to cover about two thirds of the way to the frame the scroll asks for. */
 const LAG = 0.22;
-/** Snappier follow on mobile/lite so scrolling settles quickly without trailing dozens of GPU frames. */
-const LAG_LITE = 0.06;
+/** Slightly more responsive follow on touch devices while preserving smooth cinematic deceleration. */
+const LAG_LITE = 0.16;
 /** How long a beat's number takes to count up, in milliseconds. */
 const COUNT_MS = 900;
 
@@ -141,10 +141,11 @@ export class L1 {
     stage.tag.textContent = STAGE.loading[lang];
     try {
       const lite = options.profile === "lite";
-      const tissue = loadTissue(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 1, lite: true } : {});
-      const finishes = lite ? Promise.resolve(null) : loadFinishes(base, stage.renderer);
+      const tissue = loadTissue(base, stage.renderer, lite ? { maxSize: 1024, normalMaxSize: 512, maxAnisotropy: 4 } : {});
+      const finishes = loadFinishes(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 4 } : {});
       const story = await StoryView.load(`${base}models/story.glb`, stage.environment, tissue, finishes, stage.overlay, lang, {
         shadowMapSize: lite ? 512 : 2048,
+        shadowRadius: lite ? 2 : 5,
         lite,
       });
       // The caller binds the page once it has turned the page into scenes.
@@ -347,8 +348,7 @@ export class L1 {
       this.frame = wanted;
     } else {
       const lag = this.lite ? LAG_LITE : LAG;
-      const next = follow(this.frame, wanted, dt, lag);
-      this.frame = this.lite && Math.abs(next - wanted) < 0.015 ? wanted : next;
+      this.frame = follow(this.frame, wanted, dt, lag);
       moving = this.frame !== wanted;
     }
     this.story.setShot(clip, this.frame);

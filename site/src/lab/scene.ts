@@ -47,9 +47,9 @@ const MAX_NEEDLES = 256;
 const BLOCK = 5;
 /** Grid spacing of the skin mesh, mm. */
 const SKIN_STEP = 0.1;
-const SKIN_STEP_LITE = 0.25;
+const SKIN_STEP_LITE = 0.14;
 const BACKING_STEP = 0.08;
-const BACKING_STEP_LITE = 0.2;
+const BACKING_STEP_LITE = 0.12;
 /** Gap, mm, between the tips and the highest skin under the patch before a press. */
 const HOVER = 0.6;
 /** Distance, mm, over which a dent fades out beyond the solver's grid. */
@@ -134,6 +134,7 @@ transformed.x += aBend * uLength * sin(3.14159265 * clamp(transformed.y / uLengt
 
 export interface BenchSceneOptions {
   shadowMapSize?: number;
+  shadowRadius?: number;
   lite?: boolean;
 }
 
@@ -197,7 +198,7 @@ export class BenchScene implements View {
     environment: Texture,
     base: string,
     tissue: Promise<TissueTextures>,
-    finishes: Promise<NeedleFinishes | null>,
+    finishes: Promise<NeedleFinishes>,
     options: BenchSceneOptions | number = {},
   ): Promise<BenchScene> {
     const resolved: BenchSceneOptions = typeof options === "number" ? { shadowMapSize: options } : options;
@@ -213,7 +214,7 @@ export class BenchScene implements View {
     environment: Texture,
     private readonly templates: Map<string, Mesh>,
     textures: TissueTextures,
-    private readonly finishes: NeedleFinishes | null,
+    private readonly finishes: NeedleFinishes,
     options: BenchSceneOptions = {},
   ) {
     this.lite = Boolean(options.lite);
@@ -224,7 +225,7 @@ export class BenchScene implements View {
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.85;
     this.scene.add(this.patch);
-    new Rig(this.scene, options.shadowMapSize ?? 2048, !this.lite);
+    new Rig(this.scene, options.shadowMapSize ?? 2048, options.shadowRadius ?? 5, !this.lite);
     this.floorMesh = this.lite ? null : createFloor([new Vector2(0, 0)]);
     if (this.floorMesh) this.scene.add(this.floorMesh);
 
@@ -242,13 +243,13 @@ export class BenchScene implements View {
     this.shell = this.needleSet("needle_coated_coating");
 
     this.cloud = new InstancedMesh(
-      new SphereGeometry(1, this.lite ? 10 : 20, this.lite ? 8 : 14),
+      new SphereGeometry(1, this.lite ? 14 : 20, this.lite ? 10 : 14),
       new MeshStandardMaterial({ color: PALETTE.drug, roughness: 0.3, transparent: true, opacity: 0.45, depthWrite: false }),
       MAX_NEEDLES,
     );
     // A tapered hole with its wide end at the top, centred on its own midpoint.
     this.channels = new InstancedMesh(
-      new CylinderGeometry(1, 0.08, 1, this.lite ? 8 : 14, 1, true),
+      new CylinderGeometry(1, 0.08, 1, this.lite ? 12 : 14, 1, true),
       new MeshStandardMaterial({ color: CHANNEL, roughness: 0.9, transparent: true, side: DoubleSide }),
       MAX_NEEDLES,
     );
@@ -432,18 +433,16 @@ export class BenchScene implements View {
     const base = material.color.clone();
     material.color.set(0xffffff);
     addNeedleShader(material, this.needleLength);
-    if (this.finishes) {
-      addFinish(material, this.finishes, role);
-      fitNeedleAxis(geometry, false);
-    }
+    addFinish(material, this.finishes, role);
+    fitNeedleAxis(geometry, false);
     const bend = new InstancedBufferAttribute(new Float32Array(MAX_NEEDLES), 1);
     const dissolve = new InstancedBufferAttribute(new Float32Array(MAX_NEEDLES), 1);
     geometry.setAttribute("aBend", bend);
     geometry.setAttribute("aDissolve", dissolve);
     const mesh = new InstancedMesh(geometry, material, MAX_NEEDLES);
     mesh.count = 0;
-    mesh.castShadow = !this.lite;
-    mesh.receiveShadow = !this.lite;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     mesh.visible = false;
     this.patch.add(mesh);
@@ -500,7 +499,7 @@ export class BenchScene implements View {
         new Slab(-BLOCK, BLOCK, y0, y1, nx, ny, dermis, { top: false, bottom: true }),
       ];
       for (const slab of layers) {
-        slab.mesh.receiveShadow = !this.lite;
+        slab.mesh.receiveShadow = true;
         this.scene.add(slab.mesh);
       }
       this.skin.push(...layers);
@@ -526,7 +525,7 @@ export class BenchScene implements View {
     this.backing = halves.map(([y0, y1]) => {
       const ny = Math.max(2, Math.round((y1 - y0) / this.backingStep));
       const slab = new Slab(-w / 2, w / 2, y0, y1, nx, ny, material, { top: true, bottom: true });
-      slab.mesh.castShadow = !this.lite;
+      slab.mesh.castShadow = true;
       this.patch.add(slab.mesh);
       return slab;
     });
@@ -645,16 +644,36 @@ export class BenchScene implements View {
     const startHalf = this.sectionView ? 1 : 0;
     for (let half = startHalf; half < 2; half++) {
       const [scSlab, veSlab, dermisSlab] = this.skin.slice(half * 3, half * 3 + 3);
-      scSlab!.update(top, (x, y) => top(x, y) - sc, { surface: top });
+      // Sample the deformed skin height once on the slab's shared (nx+1)*(ny+1) grid so all three
+      // layers and their walls/depths read O(1) instead of re-evaluating surfaceHeight + dent ~8x.
+      const { x0, x1, y0, y1, nx, ny } = scSlab!;
+      const grid = new Float32Array((nx + 1) * (ny + 1));
+      const dx = (x1 - x0) / nx;
+      const dy = (y1 - y0) / ny;
+      for (let j = 0; j <= ny; j++) {
+        const y = y0 + dy * j;
+        const row = j * (nx + 1);
+        for (let i = 0; i <= nx; i++) {
+          grid[row + i] = top(x0 + dx * i, y);
+        }
+      }
+      const invDx = nx / (x1 - x0);
+      const invDy = ny / (y1 - y0);
+      const sampledTop: HeightFn = (x, y) => {
+        const i = Math.round((x - x0) * invDx);
+        const j = Math.round((y - y0) * invDy);
+        return grid[j * (nx + 1) + i]!;
+      };
+      scSlab!.update(sampledTop, (x, y) => sampledTop(x, y) - sc, { depth: [0, sc] });
       veSlab!.update(
-        (x, y) => top(x, y) - sc,
-        (x, y) => top(x, y) - sc - ve,
-        { surface: top },
+        (x, y) => sampledTop(x, y) - sc,
+        (x, y) => sampledTop(x, y) - sc - ve,
+        { depth: [sc, sc + ve] },
       );
       dermisSlab!.update(
-        (x, y) => top(x, y) - sc - ve,
+        (x, y) => sampledTop(x, y) - sc - ve,
         () => this.floor,
-        { surface: top },
+        { surface: sampledTop },
       );
     }
     this.paintSkin();
