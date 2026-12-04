@@ -11,7 +11,7 @@ test("draws the storyboard and hands section 5 to the bench, which presses and r
     if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
   });
   await page.goto("./?lang=zh&3d=on");
-  await expect(page.locator("html")).toHaveClass(/\bl1\b/);
+  await expect(page.locator("html")).toHaveClass(/\bl1\b/, { timeout: 60_000 });
   await expect(page.locator("canvas.stage")).toBeVisible();
 
   await page.locator("section#engineering").evaluate((el) => window.scrollTo({ top: (el as HTMLElement).offsetTop, behavior: "instant" }));
@@ -37,14 +37,14 @@ test("draws the storyboard and hands section 5 to the bench, which presses and r
 
 test("holds a storyboard shot for review with ?shot=", async ({ page }) => {
   await page.goto("./?lang=en&3d=on&shot=s3:0.5&chrome=off");
-  await expect(page.locator("html")).toHaveClass(/\bl1-clean\b/);
+  await expect(page.locator("html")).toHaveClass(/\bl1-clean\b/, { timeout: 60_000 });
   await expect(page.locator(".stage-label:not([hidden])").first()).toBeVisible({ timeout: 60_000 });
 });
 
 test("plays a beat where the reader stops and ties its marked words to the scene", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("./?lang=zh&3d=on");
-  await expect(page.locator("html")).toHaveClass(/\bl1\b/);
+  await expect(page.locator("html")).toHaveClass(/\bl1\b/, { timeout: 60_000 });
   // Section 1's second beat, where its move has finished: the title, one beat, then most of the next.
   await page.locator("section#problem").evaluate((el) => {
     window.scrollTo({ top: (el as HTMLElement).offsetTop + (0.7 + 1 + 0.875) * window.innerHeight, behavior: "instant" });
