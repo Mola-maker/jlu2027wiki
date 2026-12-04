@@ -5,6 +5,7 @@ const url = "http://localhost:4173/";
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
+  timeout: 120_000,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",

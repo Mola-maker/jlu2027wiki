@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 
 // Software WebGL, so the storyboard runs on machines without a GPU.
 test.use({ launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] } });
+// Avoid running multiple SwiftShader WebGL contexts in parallel on 2-core CI runners.
+test.describe.configure({ mode: "serial" });
 
 test("draws the storyboard and hands section 5 to the bench, which presses and reports", async ({ page }) => {
   test.setTimeout(180_000);
