@@ -574,11 +574,14 @@ h1 {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   z-index: 0;
+  pointer-events: none;
   touch-action: pan-y;
 }
 
 html.l1.l1-bench .stage:not(.stage-inline) {
+  pointer-events: auto;
   touch-action: none;
 }
 
@@ -708,6 +711,7 @@ html.l1 .stage-label {
   font-size: var(--step--2);
   letter-spacing: 0.04em;
   color: var(--on-canvas-soft);
+  text-shadow: 0 1px 6px rgba(8, 9, 11, 0.85);
 }
 
 .stage-debug {
@@ -741,12 +745,17 @@ html.l1 #app {
   position: relative;
   z-index: 1;
   padding: 0;
-  /* Empty parts of the page let the pointer through to the 3D view behind. */
-  pointer-events: none;
 }
 
-html.l1 :is(.masthead > *, .progress, .sources, .lang-switch, .beat.is-active, #engineering > *) {
-  pointer-events: auto;
+@media (min-width: 960px) {
+  /* On wide screens, empty parts of the bench section let the pointer through to orbit the 3D view behind. */
+  html.l1.l1-bench #app {
+    pointer-events: none;
+  }
+
+  html.l1.l1-bench :is(.masthead > *, .progress, .sources, .lang-switch, #engineering > *) {
+    pointer-events: auto;
+  }
 }
 
 /* The opening: the site's title over the first frame of section 1. */
@@ -842,10 +851,10 @@ html.l1 .scene .chapter-frame {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   overflow: hidden;
-  pointer-events: none;
 }
 
 /*
@@ -917,6 +926,7 @@ html.l1 .scene:not(.is-title) .chapter-head {
   opacity: 0;
   transform: translateY(-1.5rem);
   filter: blur(8px);
+  pointer-events: none;
 }
 
 html.l1 .scene .beat {
@@ -925,12 +935,14 @@ html.l1 .scene .beat {
   opacity: 0;
   transform: translateY(1.25rem);
   filter: blur(6px);
+  pointer-events: none;
 }
 
 html.l1 .scene .beat.is-active {
   opacity: 1;
   transform: none;
   filter: none;
+  pointer-events: auto;
 }
 
 html.l1 .scene .beat-count {
@@ -1169,6 +1181,7 @@ html.l1 .sources > * {
 
   html.l1 .masthead {
     min-height: 100vh;
+    min-height: 100dvh;
     max-width: none;
     padding: 4.5rem 1.25rem 8vh;
     background: linear-gradient(0deg, rgba(8, 9, 11, 0.92) 0%, rgba(8, 9, 11, 0.68) 42%, rgba(8, 9, 11, 0) 68%);
@@ -1182,6 +1195,25 @@ html.l1 .sources > * {
     background:
       linear-gradient(0deg, rgba(8, 9, 11, 0.94) 0%, rgba(8, 9, 11, 0.84) 36%, rgba(8, 9, 11, 0.35) 54%, rgba(8, 9, 11, 0) 68%),
       linear-gradient(0deg, rgb(8 9 11 / calc(0.4 * var(--scene-detail, 0))) 0%, rgb(8 9 11 / 0) 58%);
+  }
+
+  html.l1 .scene .chapter-head,
+  html.l1 .scene .beat {
+    transition:
+      opacity 0.35s ease,
+      transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  html.l1 .scene:not(.is-title) .chapter-head,
+  html.l1 .scene .beat:not(.is-active) {
+    filter: none;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  html.l1 .scene.is-title .chapter-head,
+  html.l1 .scene .beat.is-active {
+    visibility: visible;
   }
 
   html.l1 .scene .chapter-head {
@@ -1199,10 +1231,6 @@ html.l1 .sources > * {
     margin-left: 1.25rem;
     margin-right: 1.25rem;
     margin-bottom: max(1.25rem, 3.5vh);
-    max-height: 45vh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 0.25rem;
   }
 
   html.l1 .scene .beat-caption {
@@ -1217,9 +1245,11 @@ html.l1 .sources > * {
   }
 
   html.l1 .scene .beat-more[open] {
-    max-height: none;
-    overflow: visible;
-    padding-right: 0;
+    max-height: 28vh;
+    max-height: 28dvh;
+    overflow-y: auto;
+    overscroll-behavior: auto;
+    padding-right: 0.25rem;
   }
 
   html.l1 #engineering {
@@ -1227,20 +1257,24 @@ html.l1 .sources > * {
     width: 100%;
     margin: 0;
     padding: 48vh 1rem 4rem;
+    padding-top: 48dvh;
   }
 
   html.l1.l1-bench {
     scroll-padding-top: 48vh;
+    scroll-padding-top: 48dvh;
   }
 
   html.l1.l1-bench .stage:not(.stage-inline),
   html.l1.l1-bench .stage-overlay:not(.stage-inline) {
     z-index: 2;
     clip-path: inset(0 0 54vh 0);
+    clip-path: inset(0 0 54dvh 0);
   }
 
   html.l1.l1-bench #app::before {
     top: 46vh;
+    top: 46dvh;
     left: 0;
     right: 0;
     bottom: 0;

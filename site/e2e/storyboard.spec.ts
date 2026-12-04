@@ -97,6 +97,19 @@ test("runs 3D storyboard and pinned bench automatically on a mobile viewport", a
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+
+    // Ensure storyboard canvas does not steal touch scroll and beats do not trap overscroll on mobile.
+    expect(await page.locator("canvas.stage").evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+    expect(await beat.evaluate((el) => getComputedStyle(el).overscrollBehaviorY)).toBe("auto");
+
+    // Advance past beat 3/9 into beat 4/9 and confirm caption stays visible.
+    await page.locator("section#problem").evaluate((el) => {
+      window.scrollTo({ top: (el as HTMLElement).offsetTop + (0.7 + 3 + 0.875) * window.innerHeight, behavior: "instant" });
+    });
+    const beat4 = page.locator("#beat-s1-barrier-beat");
+    await expect(beat4).toHaveClass(/\bis-active\b/, { timeout: 60_000 });
+    await expect(beat4.locator(".beat-caption")).toBeVisible();
 
     await page.locator("section#engineering").evaluate((el) => window.scrollTo({ top: (el as HTMLElement).offsetTop, behavior: "instant" }));
     const panel = page.locator(".bench-panel");
