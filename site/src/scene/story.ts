@@ -61,6 +61,13 @@ interface Label {
   element: HTMLElement;
   /** Measured once per language, the first time the label shows. */
   size: { width: number; height: number } | null;
+  shown: boolean;
+  cued: boolean;
+  hot: boolean;
+  flip: boolean;
+  led: boolean;
+  transform: string;
+  lead: string;
 }
 
 /** Converts Blender's z-up coordinates, as written in the extras, to three's y-up ones. */
@@ -92,12 +99,20 @@ class FlexNeedles {
   private readonly accent: InstancedMesh;
   private readonly length = mm(value("needle.length_um"));
   private readonly plaque = { height: mm(value("plaque.height_um")), radius: mm(value("plaque.radius_um")) };
+  private readonly matrix = new Matrix4();
+  private readonly rotation = new Quaternion();
+  private readonly axis = new Vector3();
+  private readonly up = new Vector3(0, 1, 0);
+  private readonly pos = new Vector3();
+  private readonly scale = new Vector3(1, 1, 1);
+  private lastFrame = Number.NaN;
 
   constructor(
     private readonly sheet: Mesh,
     template: Mesh,
     accentMaterial: Material,
     private readonly frames: number[],
+    castShadow = true,
   ) {
     const [n, width, depth] = JSON.parse(String(sheet.userData.grid)) as [number, number, number];
     const needles = JSON.parse(String(sheet.userData.needles)) as NeedleEntry[];
@@ -113,7 +128,7 @@ class FlexNeedles {
     this.plain = new InstancedMesh(template.geometry, template.material, needles.length);
     this.accent = new InstancedMesh(template.geometry, accentMaterial, needles.length);
     for (const mesh of [this.plain, this.accent]) {
-      mesh.castShadow = true;
+      mesh.castShadow = castShadow;
       mesh.frustumCulled = false;
       sheet.add(mesh);
     }
@@ -124,35 +139,40 @@ class FlexNeedles {
 
   /** Sets the drape for `frame` of the section 4 clip and moves the needles with it. */
   update(frame: number): void {
+    if (Math.abs(frame - this.lastFrame) < 1e-4) return;
+    this.lastFrame = frame;
     const weights = drapeWeights(frame, this.frames, this.deltas.length);
     this.sheet.morphTargetInfluences?.splice(0, weights.length, ...weights);
-    this.order.forEach((v, k) => {
+    for (let k = 0; k < this.order.length; k++) {
+      const v = this.order[k]!;
       const p = this.points[k]!;
       for (let c = 0; c < 3; c += 1) {
         let x = this.basis[3 * v + c]!;
-        weights.forEach((w, m) => {
+        for (let m = 0; m < weights.length; m++) {
+          const w = weights[m]!;
           if (w !== 0) x += w * this.deltas[m]![3 * v + c]!;
-        });
+        }
         p[c] = x;
       }
-    });
-    const matrix = new Matrix4();
-    const rotation = new Quaternion();
-    const axis = new Vector3();
-    const scale = new Vector3(1, 1, 1);
+    }
     let plain = 0;
     let accent = 0;
     for (const [s, t] of this.needleGrid) {
       const { position, normal } = sampleSheet(this.points, this.n, s, t, UP);
       // The sheet has no thickness: a needle level with it would show its flat base through it as a disc.
-      const base = position.map((p, c) => p - normal[c]! * SHEET_UNDERSIDE) as Vec3;
-      axis.set(...normal);
-      rotation.setFromUnitVectors(new Vector3(0, 1, 0), axis);
-      matrix.compose(new Vector3(...base), rotation, scale);
-      const tip = base.map((p, c) => p - normal[c]! * this.length) as Vec3;
-      const skin = plaqueHeight(Math.hypot(tip[0], tip[2]), this.plaque.height, this.plaque.radius);
-      if (tip[1] > skin) this.accent.setMatrixAt(accent++, matrix);
-      else this.plain.setMatrixAt(plain++, matrix);
+      const bx = position[0] - normal[0] * SHEET_UNDERSIDE;
+      const by = position[1] - normal[1] * SHEET_UNDERSIDE;
+      const bz = position[2] - normal[2] * SHEET_UNDERSIDE;
+      this.axis.set(normal[0], normal[1], normal[2]);
+      this.rotation.setFromUnitVectors(this.up, this.axis);
+      this.pos.set(bx, by, bz);
+      this.matrix.compose(this.pos, this.rotation, this.scale);
+      const tx = bx - normal[0] * this.length;
+      const ty = by - normal[1] * this.length;
+      const tz = bz - normal[2] * this.length;
+      const skin = plaqueHeight(Math.hypot(tx, tz), this.plaque.height, this.plaque.radius);
+      if (ty > skin) this.accent.setMatrixAt(accent++, this.matrix);
+      else this.plain.setMatrixAt(plain++, this.matrix);
     }
     this.plain.count = plain;
     this.accent.count = accent;
@@ -165,6 +185,7 @@ const S3_NEEDLES = new Set(["s3_solid", "s3_coated", "s3_coating", "s3_dissolvin
 
 export interface StoryOptions {
   shadowMapSize?: number;
+  lite?: boolean;
 }
 
 /**
@@ -190,10 +211,13 @@ export class StoryView implements View {
   private readonly flex: FlexNeedles | null;
   private readonly effects: StoryEffects;
   private readonly micro: MicroLevels;
+  private readonly xrayPairs: { mesh: Mesh; solid: Material; clear: Material }[];
   private readonly frames: number;
+  private readonly lite: boolean;
   private action: AnimationAction | null = null;
   private fov = 40;
   private readonly target = new Vector3();
+  private readonly labelPoint = new Vector3();
   private wanted = { clip: "s1", frame: 0 };
   private applied = { clip: "", frame: -1 };
   /** The last `--scene-detail` written, so the page restyles only when it changes. */
@@ -207,7 +231,7 @@ export class StoryView implements View {
     url: string,
     environment: Texture,
     tissue: Promise<TissueTextures>,
-    finishes: Promise<NeedleFinishes>,
+    finishes: Promise<NeedleFinishes | null>,
     overlay: HTMLElement,
     lang: Lang,
     options: StoryOptions = {},
@@ -222,24 +246,25 @@ export class StoryView implements View {
     extras: StoryExtras,
     environment: Texture,
     tissue: TissueTextures,
-    finishes: NeedleFinishes,
+    finishes: NeedleFinishes | null,
     overlay: HTMLElement,
     lang: Lang,
     options: StoryOptions = {},
   ) {
     this.fps = extras.fps;
     this.frames = extras.frames;
+    this.lite = Boolean(options.lite);
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.85;
     this.scene.add(root);
-    this.rig = new Rig(this.scene, options.shadowMapSize ?? 2048);
+    this.rig = new Rig(this.scene, options.shadowMapSize ?? 2048, !this.lite);
     // The micro levels are drawn on layers of their own, and three leaves out lights that are not on the camera's layers.
     for (const light of [this.rig.key, this.rig.rim, this.rig.fill]) light.layers.enableAll();
 
     // Every material is replaced by the shared look by its Blender name; one instance per role.
     const roles = new Map<Role, MeshStandardMaterial>();
     const dressed = (role: Role) => {
-      if (!roles.has(role)) roles.set(role, lookMaterial(role));
+      if (!roles.has(role)) roles.set(role, lookMaterial(role, this.lite));
       return roles.get(role)!;
     };
     const accent = dressed("accent");
@@ -249,7 +274,7 @@ export class StoryView implements View {
     const plaque = { height: mm(value("plaque.height_um")), radius: mm(value("plaque.radius_um")) };
     const plaqueSkin = (x: number, y: number) => plaqueHeight(Math.hypot(x, y), plaque.height, plaque.radius);
     // Section 3's lineup stands on flat skin without a plaque.
-    const flatSkin = lookMaterial("skinSurface");
+    const flatSkin = lookMaterial("skinSurface", this.lite);
     addTissue(flatSkin, tissue, "surface");
 
     const skinBox = new Box3();
@@ -257,15 +282,15 @@ export class StoryView implements View {
     root.traverse((object) => {
       const mesh = object as Mesh;
       if (!mesh.isMesh || inMicro(mesh)) return;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = !this.lite;
+      mesh.receiveShadow = !this.lite;
       if (mesh.name.startsWith("tpl_")) templates.set(mesh.name, mesh);
       if (mesh.name.startsWith("skin_")) skinBox.expandByObject(mesh);
       if (mesh.name.startsWith("skin_")) setSkinDepth(mesh.geometry, plaqueSkin);
       if (mesh.name.startsWith("s3_skin_")) setSkinDepth(mesh.geometry, () => 0);
       // Templates stand tip down; section 3's needles are all cut in half.
-      if (mesh.name.startsWith("tpl_")) fitNeedleAxis(mesh.geometry, mesh.name.endsWith("_half"));
-      if (S3_NEEDLES.has(mesh.name)) fitNeedleAxis(mesh.geometry, true);
+      if (finishes && mesh.name.startsWith("tpl_")) fitNeedleAxis(mesh.geometry, mesh.name.endsWith("_half"));
+      if (finishes && S3_NEEDLES.has(mesh.name)) fitNeedleAxis(mesh.geometry, true);
       if (mesh.name.startsWith("idea_")) {
         mesh.material = mesh.name === "idea_sensing" ? wire : haze;
         mesh.castShadow = false;
@@ -281,7 +306,7 @@ export class StoryView implements View {
     addTissue(dressed("dermis"), tissue, "dermis");
     // Section 6 looks through the front half of the skin, and through the backing, at what the ideas put inside them.
     const seeThrough = (role: Role, layer?: TissueLayer) => {
-      const material = lookMaterial(role);
+      const material = lookMaterial(role, this.lite);
       if (layer) addTissue(material, tissue, layer, layer === "surface" ? spot : undefined);
       Object.assign(material, { transparent: true, depthWrite: false });
       return material;
@@ -298,20 +323,25 @@ export class StoryView implements View {
       if (!mesh) throw new Error(`story.glb has no ${name}`);
       return { mesh, solid: mesh.material as Material, clear: seeThrough(role, layer) };
     });
-    addFinish(dressed("polymer"), finishes, "polymer");
-    addFinish(dressed("polymerSection"), finishes, "polymer");
-    addFinish(dressed("steelSection"), finishes, "steel");
-    addFinish(dressed("coating"), finishes, "coating");
+    this.xrayPairs = xray;
+    if (finishes) {
+      addFinish(dressed("polymer"), finishes, "polymer");
+      addFinish(dressed("polymerSection"), finishes, "polymer");
+      addFinish(dressed("steelSection"), finishes, "steel");
+      addFinish(dressed("coating"), finishes, "coating");
+    }
     // Seen from above against the skin, the flexible backing needs more body than the bench's clear
     // film: at half opacity its wrinkles hardly shade.
     dressed("film").opacity = 0.88;
-    // One table per set, shown with its own shots, so the far one never glows in a wide shot.
-    this.floors = [new Vector2(0, 0), new Vector2(LINEUP_CENTRE.x, LINEUP_CENTRE.z)].map((centre) => {
-      const floor = createFloor([centre]);
-      floor.position.y = skinBox.min.y - 0.002;
-      this.scene.add(floor);
-      return floor;
-    });
+    // One table per set on full devices; lite skips shadows so the CSS radial light pool stands in directly.
+    this.floors = this.lite
+      ? []
+      : [new Vector2(0, 0), new Vector2(LINEUP_CENTRE.x, LINEUP_CENTRE.z)].map((centre) => {
+          const floor = createFloor([centre]);
+          floor.position.y = skinBox.min.y - 0.002;
+          this.scene.add(floor);
+          return floor;
+        });
     for (const template of templates.values()) template.visible = false;
 
     const addLabel = (node: Object3D, key: string, clip: string, accent: boolean) => {
@@ -319,7 +349,21 @@ export class StoryView implements View {
       element.className = accent ? "stage-label stage-label-accent" : "stage-label";
       element.hidden = true;
       overlay.append(element);
-      this.labels.push({ node, key: key as keyof typeof STAGE.labels, clip, accent, element, size: null });
+      this.labels.push({
+        node,
+        key: key as keyof typeof STAGE.labels,
+        clip,
+        accent,
+        element,
+        size: null,
+        shown: false,
+        cued: false,
+        hot: false,
+        flip: false,
+        led: false,
+        transform: "",
+        lead: "",
+      });
     };
     for (const object of root.children) {
       const data = object.userData as Record<string, unknown>;
@@ -339,14 +383,14 @@ export class StoryView implements View {
       root.add(node);
       addLabel(node, anchor.key, anchor.clip, Boolean(anchor.accent));
     }
-    this.micro = new MicroLevels(root);
+    this.micro = new MicroLevels(root, this.lite);
     for (const anchor of this.micro.anchors) addLabel(anchor.node, anchor.key, anchor.clip, anchor.accent);
     this.setLang(lang);
-    this.effects = new StoryEffects({ root, finishes, drug: dressed("drug"), idea: wire, xray });
+    this.effects = new StoryEffects({ root, finishes, drug: dressed("drug"), idea: wire, xray, lite: this.lite });
 
     const sheet = root.getObjectByName("patch_flex") as Mesh | undefined;
     const template = templates.get("tpl_full");
-    this.flex = sheet && template ? new FlexNeedles(sheet, template, accent, extras.drapeFrames) : null;
+    this.flex = sheet && template ? new FlexNeedles(sheet, template, accent, extras.drapeFrames, !this.lite) : null;
 
     this.mixer = new AnimationMixer(root);
     for (const clip of clips) {
@@ -441,9 +485,89 @@ export class StoryView implements View {
   }
 
   onHide(): void {
-    for (const label of this.labels) label.element.hidden = true;
+    for (const label of this.labels) {
+      if (label.shown) {
+        label.element.hidden = true;
+        label.shown = false;
+      }
+    }
     this.setDetail("0");
     this.applied = { clip: "", frame: -1 };
+  }
+
+  /**
+   * Pre-compiles shaders for hidden sections, micro layers and x-ray materials during idle slices
+   * so scrolling into later beats never stalls the main thread with synchronous shader compilation.
+   */
+  async precompile(renderer: WebGLRenderer, isAborted: () => boolean, isBusy: () => boolean = () => false): Promise<void> {
+    const waitQuiet = async (): Promise<void> => {
+      while (!isAborted() && isBusy()) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
+      }
+    };
+    const yieldSlice = async (): Promise<void> => {
+      await waitQuiet();
+      if (isAborted()) return;
+      await new Promise<void>((resolve) => {
+        const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+        if (typeof ric === "function") ric(() => resolve(), { timeout: 120 });
+        else window.setTimeout(resolve, 24);
+      });
+      await waitQuiet();
+    };
+
+    // Collect hidden top-level animated subtrees on layer 0.
+    const hiddenLayer0: Object3D[] = [];
+    for (const object of this.animated) {
+      if (!object.visible) hiddenLayer0.push(object);
+    }
+
+    const compileChunk = async (objects: Object3D[], layer: number): Promise<void> => {
+      if (isAborted() || objects.length === 0) return;
+      const saved = objects.map((obj) => obj.visible);
+      const prevMask = this.camera.layers.mask;
+      for (const obj of objects) obj.visible = true;
+      this.camera.layers.set(layer);
+      // compileAsync synchronously traverses and kicks off GL program compilation before returning its promise.
+      const pending = Promise.all(objects.map((obj) => renderer.compileAsync(obj, this.camera, this.scene)));
+      for (let i = 0; i < objects.length; i++) objects[i]!.visible = saved[i]!;
+      this.camera.layers.mask = prevMask;
+      await pending;
+    };
+
+    for (let i = 0; i < hiddenLayer0.length; i++) {
+      await yieldSlice();
+      if (isAborted()) return;
+      await compileChunk([hiddenLayer0[i]!], 0);
+    }
+
+    for (const layer of this.micro.layerNumbers) {
+      await yieldSlice();
+      if (isAborted()) return;
+      const prevMask = this.camera.layers.mask;
+      this.camera.layers.set(layer);
+      const pending = renderer.compileAsync(this.scene, this.camera);
+      this.camera.layers.mask = prevMask;
+      await pending;
+    }
+
+    // Section 6 x-ray transparent materials.
+    await yieldSlice();
+    if (isAborted()) return;
+    const savedXray = this.xrayPairs.map(({ mesh }) => ({ mesh, visible: mesh.visible, material: mesh.material }));
+    const prevMask = this.camera.layers.mask;
+    this.camera.layers.set(0);
+    for (const { mesh, clear } of this.xrayPairs) {
+      mesh.visible = true;
+      mesh.material = clear;
+    }
+    const pending = Promise.all(this.xrayPairs.map(({ mesh }) => renderer.compileAsync(mesh, this.camera, this.scene)));
+    for (const s of savedXray) {
+      s.mesh.visible = s.visible;
+      s.mesh.material = s.material;
+    }
+    this.camera.layers.mask = prevMask;
+    await pending;
   }
 
   private placeCamera(clip: string, frame: number): void {
@@ -462,16 +586,24 @@ export class StoryView implements View {
     this.micro.render(renderer, this.scene, this.camera);
   }
 
-  afterRender(width: number, height: number): void {
+  afterRender(width: number, height: number, region = this.regionFor(width, height)): void {
     this.setDetail(this.micro.detail.toFixed(2));
     const frame = this.applied.frame;
     const wanted = new Map(this.shown.map((spec) => [spec.key, spec.from ?? -Infinity]));
-    const point = new Vector3();
+    const point = this.labelPoint;
     const shown: { label: Label; x: number; y: number }[] = [];
     for (const label of this.labels) {
       let inside = false;
-      label.element.classList.toggle("stage-label-cued", this.cued.has(label.key));
-      label.element.classList.toggle("stage-label-hot", this.hot === label.key);
+      const isCued = this.cued.has(label.key);
+      if (isCued !== label.cued) {
+        label.cued = isCued;
+        label.element.classList.toggle("stage-label-cued", isCued);
+      }
+      const isHot = this.hot === label.key;
+      if (isHot !== label.hot) {
+        label.hot = isHot;
+        label.element.classList.toggle("stage-label-hot", isHot);
+      }
       if (label.clip === this.applied.clip && wanted.has(label.key) && frame >= wanted.get(label.key)!) {
         label.node.getWorldPosition(point).project(this.camera);
         const x = ((point.x + 1) / 2) * width;
@@ -479,8 +611,12 @@ export class StoryView implements View {
         inside = point.z < 1 && x > 0 && x < width && y > 0 && y < height;
         if (inside) shown.push({ label, x, y });
       }
-      label.element.hidden = !inside;
+      if (inside !== label.shown) {
+        label.shown = inside;
+        label.element.hidden = !inside;
+      }
     }
+    if (shown.length === 0) return;
     // Anchors close on screen would stack their labels on top of each other; slide them apart
     // and draw a leader back up to the anchor.
     const boxes = shown.map(({ label, x, y }) => {
@@ -488,17 +624,31 @@ export class StoryView implements View {
       return { x, y, ...label.size };
     });
     const centres = spreadLabels(boxes);
-    const region = this.regionFor(width, height);
     const right = Math.min(width - 12, region.right);
     const minLeft = Math.max(8, region.left + 8);
     shown.forEach(({ label, x, y }, i) => {
       const lead = centres[i]! - y;
-      label.element.style.transform = `translate(${x.toFixed(1)}px, ${centres[i]!.toFixed(1)}px)`;
+      const transform = `translate(${x.toFixed(1)}px, ${centres[i]!.toFixed(1)}px)`;
+      if (transform !== label.transform) {
+        label.transform = transform;
+        label.element.style.transform = transform;
+      }
       // A label that would run past the region's right edge opens to the left of its anchor, unless that would clip off-screen.
       const flip = x + boxes[i]!.width > right && x - boxes[i]!.width >= minLeft;
-      label.element.classList.toggle("stage-label-flip", flip);
-      label.element.classList.toggle("stage-label-led", lead > 0.5);
-      label.element.style.setProperty("--lead", `${lead.toFixed(1)}px`);
+      if (flip !== label.flip) {
+        label.flip = flip;
+        label.element.classList.toggle("stage-label-flip", flip);
+      }
+      const led = lead > 0.5;
+      if (led !== label.led) {
+        label.led = led;
+        label.element.classList.toggle("stage-label-led", led);
+      }
+      const leadCss = `${lead.toFixed(1)}px`;
+      if (leadCss !== label.lead) {
+        label.lead = leadCss;
+        label.element.style.setProperty("--lead", leadCss);
+      }
     });
   }
 
@@ -530,8 +680,8 @@ export class StoryView implements View {
       if (!template) throw new Error(`story.glb: ${patch.name} uses missing template ${name}`);
       const mesh = new InstancedMesh(template.geometry, isAccent === "1" ? accent : template.material, positions.length);
       positions.forEach((p, i) => mesh.setMatrixAt(i, new Matrix4().makeTranslation(p)));
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = !this.lite;
+      mesh.receiveShadow = !this.lite;
       patch.add(mesh);
     }
   }

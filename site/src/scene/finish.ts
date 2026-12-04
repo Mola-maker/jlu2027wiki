@@ -11,7 +11,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import manifest from "../../../shared/needle_textures.json";
-import { downsampleTexture, type TextureLoadOptions } from "./look";
+import { loadOptimizedTexture, type TextureLoadOptions } from "./look";
 import { PERTURB_GLSL } from "./perturb";
 
 /**
@@ -45,8 +45,7 @@ export function loadFinishes(base: string, renderer: WebGLRenderer, options: Tex
     const loader = new TextureLoader();
     const anisotropy = Math.min(maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
     const load = async (name: string, kind: "detail" | "normal", wraps: boolean): Promise<Texture> => {
-      const texture = await loader.loadAsync(`${base}textures/needle-${name}-${kind}.webp`);
-      downsampleTexture(texture, maxSize);
+      const texture = await loadOptimizedTexture(`${base}textures/needle-${name}-${kind}.webp`, loader, maxSize);
       texture.colorSpace = NoColorSpace;
       texture.wrapS = wraps ? RepeatWrapping : ClampToEdgeWrapping;
       texture.wrapT = ClampToEdgeWrapping;

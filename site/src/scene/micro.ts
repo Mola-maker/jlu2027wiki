@@ -204,11 +204,17 @@ export class MicroLevels {
   private streak: CanvasTexture | null = null;
   private readonly matrix = new Matrix4();
   private readonly point = new Vector3();
+  private readonly offset = new Vector3();
+  private readonly away = new Vector3();
   private readonly scale = new Vector3(1, 1, 1);
   private lastFrame = Number.NaN;
   private lowDetail = false;
+  private lipidsStatic = false;
 
-  constructor(root: Object3D) {
+  constructor(
+    root: Object3D,
+    private readonly lite = false,
+  ) {
     const found: Object3D[] = [];
     root.traverse((object) => {
       if (typeof object.userData.micro === "number") found.push(object);
@@ -216,16 +222,31 @@ export class MicroLevels {
     for (const level of found.sort((a, b) => a.userData.micro - b.userData.micro)) this.addLevel(level);
   }
 
+  /** Layer numbers owned by the micro levels, for idle shader pre-warming. */
+  get layerNumbers(): number[] {
+    return this.levels.map((level) => level.layer);
+  }
+
   /** How far the deepest level has faded in, 0 to 1: how much of the shot is fine molecular detail. */
   get detail(): number {
     return this.levels.at(-1)?.opacity ?? 0;
   }
 
-  /** Reduces lipid instance count and skips ambient thermal jostle on the lowest quality tier. */
+  private lipidStep(): number {
+    if (this.lite) return this.lowDetail ? 4 : 3;
+    return this.lowDetail ? 2 : 1;
+  }
+
+  /** Reduces lipid instance count and skips ambient thermal jostle on lite/low quality tiers. */
   setLowDetail(low: boolean): void {
     if (low === this.lowDetail) return;
     this.lowDetail = low;
-    const step = low ? 2 : 1;
+    this.resetStaticLipids();
+    this.lastFrame = Number.NaN;
+  }
+
+  private resetStaticLipids(): void {
+    const step = this.lipidStep();
     for (const { mesh, items } of this.lipids) {
       let count = 0;
       for (let i = 0; i < items.length; i += step) {
@@ -235,7 +256,7 @@ export class MicroLevels {
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
     }
-    this.lastFrame = Number.NaN;
+    this.lipidsStatic = true;
   }
 
   /** Fades the levels for the camera's distance and moves what moves in them to `frame` of `clip`. */
@@ -344,7 +365,7 @@ export class MicroLevels {
       // The ground shades what is behind the level, so it goes first in the level's pass.
       if (material.blending === CustomBlending) mesh.renderOrder = -1;
       if (typeof mesh.userData.lamellae === "string") {
-        material.map = lamellaeTexture(JSON.parse(mesh.userData.lamellae) as Lamellae);
+        material.map = lamellaeTexture(JSON.parse(mesh.userData.lamellae) as Lamellae, this.lite ? 256 : 1024);
         this.textures.push(material.map);
       }
     }
@@ -363,12 +384,12 @@ export class MicroLevels {
       corners.map(([x, y]) => new Vector3(x, y, z)),
       0.00022,
     );
-    const segments = 480;
+    const segments = this.lite ? 160 : 480;
     const geometry = new TubeGeometry(path, segments, 0.00008, 6, false);
     const line = new MeshBasicMaterial({ color: PALETTE.cue, transparent: true, toneMapped: false });
     const tube = new Mesh(geometry, line);
     const glow = new MeshStandardMaterial({ color: PALETTE.drug, emissive: PALETTE.drug, emissiveIntensity: 0.5, roughness: 0.35, transparent: true });
-    const runner = new Mesh(new SphereGeometry(0.00021, 20, 14), glow);
+    const runner = new Mesh(new SphereGeometry(0.00021, this.lite ? 12 : 20, this.lite ? 8 : 14), glow);
     for (const mesh of [tube, runner]) {
       mesh.castShadow = mesh.receiveShadow = false;
       mesh.frustumCulled = false;
@@ -454,9 +475,7 @@ export class MicroLevels {
       root.add(mesh);
       this.lipids.push({ mesh, items });
     }
-    for (const { mesh, items } of this.lipids) {
-      items.forEach((item, i) => mesh.setMatrixAt(i, this.matrix.compose(item.position, item.quaternion, this.scale)));
-    }
+    this.resetStaticLipids();
   }
 
   private buildLanes(level: Level, templates: Map<string, Mesh>, lanes: LaneData[], dress: (name: string, role?: string) => MicroMaterial): void {
@@ -552,14 +571,20 @@ export class MicroLevels {
         movers.push({ position: lane.mesh.position, reach, reachSq: reach * reach });
       }
     }
-    const step = this.lowDetail ? 2 : 1;
-    const offset = new Vector3();
-    const away = new Vector3();
+    const skipJostle = this.lite || this.lowDetail;
+    if (skipJostle && movers.length === 0) {
+      if (!this.lipidsStatic) this.resetStaticLipids();
+      return;
+    }
+    this.lipidsStatic = false;
+    const step = this.lipidStep();
+    const offset = this.offset;
+    const away = this.away;
     for (const { mesh, items } of this.lipids) {
       let count = 0;
       for (let i = 0; i < items.length; i += step) {
         const item = items[i]!;
-        if (this.lowDetail) {
+        if (skipJostle) {
           offset.set(0, 0, 0);
         } else {
           const p = item.phase;
@@ -594,8 +619,7 @@ interface Lamellae {
  * wall shows the lamellae that level 2 resolves into molecules. Mipmapped: from afar the lines
  * average into the mortar's colour instead of shimmering.
  */
-function lamellaeTexture({ lines, tint }: Lamellae): DataTexture {
-  const size = 1024;
+function lamellaeTexture({ lines, tint }: Lamellae, size = 1024): DataTexture {
   const data = new Uint8Array(4 * size);
   const tone = new Color().setRGB(...tint, SRGBColorSpace);
   const texel = new Color();

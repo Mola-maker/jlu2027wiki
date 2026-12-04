@@ -1137,6 +1137,9 @@ html.l1 .sources > * {
     z-index: 5;
     padding: 0.25rem 0.7rem;
     font-size: var(--step--2);
+    background: rgba(11, 12, 14, 0.92);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   html.l1 .progress {
@@ -1146,9 +1149,26 @@ html.l1 .sources > * {
     transform: none;
     z-index: 4;
     padding: 0.45rem 5.5rem 0.45rem 0.75rem;
-    background: rgba(11, 12, 14, 0.86);
-    backdrop-filter: blur(8px);
+    background: rgba(11, 12, 14, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border-bottom: 1px solid rgba(233, 231, 225, 0.12);
+  }
+
+  html.l1 .bench-panel {
+    background: rgba(246, 245, 241, 0.98);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  html.l1 .stage-label {
+    animation: label-in-lite 0.25s ease-out both;
+  }
+
+  @keyframes label-in-lite {
+    from {
+      opacity: 0;
+    }
   }
 
   html.l1 .progress::before {

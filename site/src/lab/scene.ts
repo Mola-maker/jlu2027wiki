@@ -47,7 +47,9 @@ const MAX_NEEDLES = 256;
 const BLOCK = 5;
 /** Grid spacing of the skin mesh, mm. */
 const SKIN_STEP = 0.1;
+const SKIN_STEP_LITE = 0.25;
 const BACKING_STEP = 0.08;
+const BACKING_STEP_LITE = 0.2;
 /** Gap, mm, between the tips and the highest skin under the patch before a press. */
 const HOVER = 0.6;
 /** Distance, mm, over which a dent fades out beyond the solver's grid. */
@@ -130,6 +132,11 @@ transformed.x += aBend * uLength * sin(3.14159265 * clamp(transformed.y / uLengt
   material.customProgramCacheKey = () => "bench-needle";
 }
 
+export interface BenchSceneOptions {
+  shadowMapSize?: number;
+  lite?: boolean;
+}
+
 /** The bench's 3D view: a skin block, the backing and the needles, posed from the solver's results. */
 export class BenchScene implements View {
   readonly scene = new Scene();
@@ -138,18 +145,31 @@ export class BenchScene implements View {
   regionFor: (width: number, height: number) => Region = (width) => ({ left: 0, right: width });
   /** Called when a press animation has played to its end. */
   onSettled: (() => void) | null = null;
+  /** Called whenever the view needs the stage to schedule a render frame. */
+  onInvalidate: (() => void) | null = null;
 
+  private readonly lite: boolean;
+  private readonly skinStep: number;
+  private readonly backingStep: number;
   private readonly patch = new Group();
   private readonly skinMaterials: MeshStandardMaterial[];
   private readonly tissue: TissueControls;
-  private readonly rigidMaterial = lookMaterial("backing");
-  private readonly filmMaterial = lookMaterial("film");
-  private readonly floorMesh: Mesh;
+  private readonly rigidMaterial: MeshStandardMaterial;
+  private readonly filmMaterial: MeshStandardMaterial;
+  private readonly floorMesh: Mesh | null;
   private readonly needleLength = { value: 0.6 };
   private readonly sets = new Map<NeedleType, NeedleSet>();
   private readonly shell: NeedleSet;
   private readonly cloud: InstancedMesh;
   private readonly channels: InstancedMesh;
+  private readonly tmpMatrix = new Matrix4();
+  private readonly hiddenMatrix = new Matrix4().makeScale(0, 0, 0);
+  private readonly downQuat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
+  private readonly stillQuat = new Quaternion();
+  private readonly oneVec = new Vector3(1, 1, 1);
+  private readonly tmpPos = new Vector3();
+  private readonly tmpScale = new Vector3();
+  private readonly tmpColor = new Color();
   private skin: Slab[] = [];
   private backing: Slab[] = [];
   private cfg: PatchConfig | null = null;
@@ -177,37 +197,43 @@ export class BenchScene implements View {
     environment: Texture,
     base: string,
     tissue: Promise<TissueTextures>,
-    finishes: Promise<NeedleFinishes>,
-    shadowMapSize = 2048,
+    finishes: Promise<NeedleFinishes | null>,
+    options: BenchSceneOptions | number = {},
   ): Promise<BenchScene> {
+    const resolved: BenchSceneOptions = typeof options === "number" ? { shadowMapSize: options } : options;
     const [gltf, textures, needleFinishes] = await Promise.all([new GLTFLoader().loadAsync(`${base}models/needles.glb`), tissue, finishes]);
     const templates = new Map<string, Mesh>();
     gltf.scene.traverse((object) => {
       if ((object as Mesh).isMesh) templates.set(object.name, object as Mesh);
     });
-    return new BenchScene(environment, templates, textures, needleFinishes, shadowMapSize);
+    return new BenchScene(environment, templates, textures, needleFinishes, resolved);
   }
 
   private constructor(
     environment: Texture,
     private readonly templates: Map<string, Mesh>,
     textures: TissueTextures,
-    private readonly finishes: NeedleFinishes,
-    shadowMapSize = 2048,
+    private readonly finishes: NeedleFinishes | null,
+    options: BenchSceneOptions = {},
   ) {
+    this.lite = Boolean(options.lite);
+    this.skinStep = this.lite ? SKIN_STEP_LITE : SKIN_STEP;
+    this.backingStep = this.lite ? BACKING_STEP_LITE : BACKING_STEP;
+    this.rigidMaterial = lookMaterial("backing", this.lite);
+    this.filmMaterial = lookMaterial("film", this.lite);
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.85;
     this.scene.add(this.patch);
-    new Rig(this.scene, shadowMapSize);
-    this.floorMesh = createFloor([new Vector2(0, 0)]);
-    this.scene.add(this.floorMesh);
+    new Rig(this.scene, options.shadowMapSize ?? 2048, !this.lite);
+    this.floorMesh = this.lite ? null : createFloor([new Vector2(0, 0)]);
+    if (this.floorMesh) this.scene.add(this.floorMesh);
 
-    const sc = lookMaterial("skinSurface");
+    const sc = lookMaterial("skinSurface", this.lite);
     // The heat map covers the surface through vertex colours; see addTissue.
     sc.vertexColors = true;
     this.tissue = addTissue(sc, textures, "surface", NO_PLAQUE);
-    const ve = lookMaterial("viableEpidermis");
-    const dermis = lookMaterial("dermis");
+    const ve = lookMaterial("viableEpidermis", this.lite);
+    const dermis = lookMaterial("dermis", this.lite);
     addTissue(ve, textures, "viableEpidermis");
     addTissue(dermis, textures, "dermis");
     for (const m of [sc, ve, dermis]) m.side = DoubleSide;
@@ -216,13 +242,13 @@ export class BenchScene implements View {
     this.shell = this.needleSet("needle_coated_coating");
 
     this.cloud = new InstancedMesh(
-      new SphereGeometry(1, 20, 14),
+      new SphereGeometry(1, this.lite ? 10 : 20, this.lite ? 8 : 14),
       new MeshStandardMaterial({ color: PALETTE.drug, roughness: 0.3, transparent: true, opacity: 0.45, depthWrite: false }),
       MAX_NEEDLES,
     );
     // A tapered hole with its wide end at the top, centred on its own midpoint.
     this.channels = new InstancedMesh(
-      new CylinderGeometry(1, 0.08, 1, 14, 1, true),
+      new CylinderGeometry(1, 0.08, 1, this.lite ? 8 : 14, 1, true),
       new MeshStandardMaterial({ color: CHANNEL, roughness: 0.9, transparent: true, side: DoubleSide }),
       MAX_NEEDLES,
     );
@@ -231,6 +257,11 @@ export class BenchScene implements View {
       mesh.frustumCulled = false;
       this.scene.add(mesh);
     }
+  }
+
+  private markDirty(): void {
+    this.dirty = true;
+    this.onInvalidate?.();
   }
 
   // --- what the bench calls ------------------------------------------------------------------
@@ -267,14 +298,14 @@ export class BenchScene implements View {
     this.shares = null;
     this.delivery = null;
     this.phase = { kind: "press", frames: results.map((r) => this.frame(r)), t: 0 };
-    this.dirty = true;
+    this.markDirty();
   }
 
   lift(): void {
     this.shares = null;
     this.delivery = null;
     this.phase = { kind: "lift", from: { ...this.pose }, t: 0 };
-    this.dirty = true;
+    this.markDirty();
   }
 
   get busy(): boolean {
@@ -291,7 +322,7 @@ export class BenchScene implements View {
     this.heatmap = on;
     this.setFilmOpacity();
     this.paintSkin();
-    this.dirty = true;
+    this.markDirty();
   }
 
   /** A thicker flexible backing is less see-through; with the heat map on, it fades so the contact under it shows. */
@@ -340,12 +371,12 @@ export class BenchScene implements View {
   turn(dx: number, dy: number): void {
     this.orbit.yaw = Math.max(-ORBIT.yaw, Math.min(ORBIT.yaw, this.orbit.yaw + dx));
     this.orbit.pitch = Math.max(-ORBIT.pitch, Math.min(ORBIT.pitch, this.orbit.pitch + dy));
-    this.dirty = true;
+    this.markDirty();
   }
 
   zoomBy(factor: number): void {
     this.orbit.zoom = Math.max(ORBIT.zoomMin, Math.min(ORBIT.zoomMax, this.orbit.zoom * factor));
-    this.dirty = true;
+    this.markDirty();
   }
 
   // --- View ----------------------------------------------------------------------------------
@@ -397,20 +428,22 @@ export class BenchScene implements View {
     const role = NEEDLE_ROLES[(template.material as MeshStandardMaterial).name];
     if (!role) throw new Error(`needles.glb: ${name} has an unknown material`);
     // Instance colours carry the needle's colour (or the accent), so the material itself is white.
-    const material = lookMaterial(role);
+    const material = lookMaterial(role, this.lite);
     const base = material.color.clone();
     material.color.set(0xffffff);
     addNeedleShader(material, this.needleLength);
-    addFinish(material, this.finishes, role);
-    fitNeedleAxis(geometry, false);
+    if (this.finishes) {
+      addFinish(material, this.finishes, role);
+      fitNeedleAxis(geometry, false);
+    }
     const bend = new InstancedBufferAttribute(new Float32Array(MAX_NEEDLES), 1);
     const dissolve = new InstancedBufferAttribute(new Float32Array(MAX_NEEDLES), 1);
     geometry.setAttribute("aBend", bend);
     geometry.setAttribute("aDissolve", dissolve);
     const mesh = new InstancedMesh(geometry, material, MAX_NEEDLES);
     mesh.count = 0;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.castShadow = !this.lite;
+    mesh.receiveShadow = !this.lite;
     mesh.frustumCulled = false;
     mesh.visible = false;
     this.patch.add(mesh);
@@ -449,10 +482,10 @@ export class BenchScene implements View {
     let lowest = Infinity;
     for (let x = -BLOCK; x <= BLOCK; x += 0.25) for (let y = -BLOCK; y <= BLOCK; y += 0.25) lowest = Math.min(lowest, surfaceHeight(cfg.site, x, y));
     this.floor = lowest - mm(value("skin.stratum_corneum_um") + value("skin.viable_epidermis_um") + value("skin.dermis_um"));
-    this.floorMesh.position.y = this.floor - 0.002;
+    if (this.floorMesh) this.floorMesh.position.y = this.floor - 0.002;
     const site = cfg.site;
     this.tissue.plaque.set(site.offsetX, site.offsetY, site.kind === "plaque" ? site.plaqueRadius : 0);
-    const nx = Math.round((2 * BLOCK) / SKIN_STEP);
+    const nx = Math.round((2 * BLOCK) / this.skinStep);
     const [sc, ve, dermis] = this.skinMaterials as [MeshStandardMaterial, MeshStandardMaterial, MeshStandardMaterial];
     this.skin = [];
     // Front half first: the cut-away views hide it.
@@ -460,14 +493,14 @@ export class BenchScene implements View {
       [-BLOCK, this.cutY],
       [this.cutY, BLOCK],
     ] as const) {
-      const ny = Math.max(2, Math.round((y1 - y0) / SKIN_STEP));
+      const ny = Math.max(2, Math.round((y1 - y0) / this.skinStep));
       const layers = [
         new Slab(-BLOCK, BLOCK, y0, y1, nx, ny, sc, { top: true, bottom: false }, true),
         new Slab(-BLOCK, BLOCK, y0, y1, nx, ny, ve, { top: false, bottom: false }),
         new Slab(-BLOCK, BLOCK, y0, y1, nx, ny, dermis, { top: false, bottom: true }),
       ];
       for (const slab of layers) {
-        slab.mesh.receiveShadow = true;
+        slab.mesh.receiveShadow = !this.lite;
         this.scene.add(slab.mesh);
       }
       this.skin.push(...layers);
@@ -485,15 +518,15 @@ export class BenchScene implements View {
     const rigid = cfg.backing.rigid;
     const material = rigid ? this.rigidMaterial : this.filmMaterial;
     this.setFilmOpacity();
-    const nx = Math.max(8, Math.round(w / BACKING_STEP));
+    const nx = Math.max(8, Math.round(w / this.backingStep));
     const halves = [
       [-d / 2, this.cutY],
       [this.cutY, d / 2],
     ] as const;
     this.backing = halves.map(([y0, y1]) => {
-      const ny = Math.max(2, Math.round((y1 - y0) / BACKING_STEP));
+      const ny = Math.max(2, Math.round((y1 - y0) / this.backingStep));
       const slab = new Slab(-w / 2, w / 2, y0, y1, nx, ny, material, { top: true, bottom: true });
-      slab.mesh.castShadow = true;
+      slab.mesh.castShadow = !this.lite;
       this.patch.add(slab.mesh);
       return slab;
     });
@@ -609,7 +642,8 @@ export class BenchScene implements View {
     const sc = mm(value("skin.stratum_corneum_um"));
     const ve = mm(value("skin.viable_epidermis_um"));
     const top: HeightFn = (x, y) => surfaceHeight(cfg.site, x, y) - dent(x, y);
-    for (let half = 0; half < 2; half++) {
+    const startHalf = this.sectionView ? 1 : 0;
+    for (let half = startHalf; half < 2; half++) {
       const [scSlab, veSlab, dermisSlab] = this.skin.slice(half * 3, half * 3 + 3);
       scSlab!.update(top, (x, y) => top(x, y) - sc, { surface: top });
       veSlab!.update(
@@ -629,8 +663,8 @@ export class BenchScene implements View {
     const wrinkled: HeightFn = wrinkle ? (x, y) => underside(x, y) + wrinkle(x, y) : underside;
     const bottom = this.flatWrinkles ? underside : wrinkled;
     const thickness = cfg.backing.thickness;
-    for (const slab of this.backing) {
-      slab.update(
+    for (let i = startHalf; i < this.backing.length; i++) {
+      this.backing[i]!.update(
         (x, y) => bottom(x, y) + thickness,
         bottom,
         { shadeTop: this.flatWrinkles && wrinkle ? (x, y) => wrinkled(x, y) + thickness : undefined },
@@ -643,16 +677,17 @@ export class BenchScene implements View {
     this.placeNeedles(this.sets.get(this.type)!, result, bottom);
     if (this.type === "coated") this.placeNeedles(this.shell, result, bottom);
     this.placeDelivery(result, bottom);
-    this.dirty = true;
+    this.markDirty();
   }
 
   private paintSkin(): void {
     const pressure = this.heatmap ? this.pose.pressure : null;
     const peak = this.pose.result?.peakSkinPressure ?? 0;
-    const heat = new Color();
+    const heat = this.tmpColor;
     const out: [number, number, number] = [0, 0, 0];
     // White leaves the skin's texture; the tissue shader puts any other colour in its place.
-    for (const slab of [this.skin[0], this.skin[3]]) {
+    const targets = this.sectionView ? [this.skin[3]] : [this.skin[0], this.skin[3]];
+    for (const slab of targets) {
       slab?.paint((x, y) => {
         const v = pressure && peak > 0 ? Math.min(1, pressure(x, y) / peak) : 0;
         if (v <= 0.002) return null;
@@ -670,11 +705,12 @@ export class BenchScene implements View {
   }
 
   private placeNeedles(set: NeedleSet, result: PatchResult | null, bottom: HeightFn): void {
-    const matrix = new Matrix4();
-    const hidden = new Matrix4().makeScale(0, 0, 0);
-    const down = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
-    const one = new Vector3(1, 1, 1);
-    const color = new Color();
+    const matrix = this.tmpMatrix;
+    const hidden = this.hiddenMatrix;
+    const down = this.downQuat;
+    const one = this.oneVec;
+    const pos = this.tmpPos;
+    const color = this.tmpColor;
     // A dissolving needle loses its own length; a coated one only its coating.
     const melts = this.type === "dissolving" ? set !== this.shell : this.type === "coated" && set === this.shell;
     const progress = this.delivery && melts ? this.delivery.progress : 0;
@@ -683,7 +719,8 @@ export class BenchScene implements View {
       if (this.hiddenByCut(node.y)) {
         set.mesh.setMatrixAt(i, hidden);
       } else {
-        matrix.compose(new Vector3(node.x, bottom(node.x, node.y) + (needle?.baseSink ?? 0), -node.y), down, one);
+        pos.set(node.x, bottom(node.x, node.y) + (needle?.baseSink ?? 0), -node.y);
+        matrix.compose(pos, down, one);
         set.mesh.setMatrixAt(i, matrix);
       }
       const share = this.shares?.[i];
@@ -708,15 +745,19 @@ export class BenchScene implements View {
     const cfg = this.cfg!;
     if (!delivery || !result) return;
     const inserted = result.needles.filter((n) => n.state === "inserted" && !this.hiddenByCut(n.y));
-    const matrix = new Matrix4();
-    const still = new Quaternion();
+    const matrix = this.tmpMatrix;
+    const still = this.stillQuat;
+    const pos = this.tmpPos;
+    const scale = this.tmpScale;
     if (this.type === "solid") {
       (this.channels.material as MeshStandardMaterial).opacity = 0.9 * delivery.progress;
       inserted.forEach((n, i) => {
         const depth = Math.max(0.02, n.overlap - n.baseSink);
         const surface = surfaceHeight(cfg.site, n.x, n.y);
         const radius = cfg.needle.baseRadius * (depth / n.length) * (0.4 + 0.6 * delivery.progress);
-        matrix.compose(new Vector3(n.x, surface - depth / 2 + 0.003, -n.y), still, new Vector3(radius, depth, radius));
+        pos.set(n.x, surface - depth / 2 + 0.003, -n.y);
+        scale.set(radius, depth, radius);
+        matrix.compose(pos, still, scale);
         this.channels.setMatrixAt(i, matrix);
       });
       this.channels.count = inserted.length;
@@ -739,7 +780,9 @@ export class BenchScene implements View {
     inserted.forEach((n, i) => {
       const r = radius(n);
       const centre = this.type === "hollow" ? tipOf(n) : tipOf(n) + 0.5 * inSkin(n) * n.length;
-      matrix.compose(new Vector3(n.x, centre, -n.y), still, new Vector3(r, r * 0.85, r));
+      pos.set(n.x, centre, -n.y);
+      scale.set(r, r * 0.85, r);
+      matrix.compose(pos, still, scale);
       this.cloud.setMatrixAt(i, matrix);
     });
     this.cloud.count = inserted.length;

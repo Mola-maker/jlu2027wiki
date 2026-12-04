@@ -53,6 +53,7 @@ export class Bench {
     private readonly stage: Stage,
   ) {
     view.onSettled = () => this.settled();
+    view.onInvalidate = () => stage.invalidate();
     view.configure(toConfig(this.state));
     stage.canvas.addEventListener("pointerdown", this.onPointerDown);
     stage.canvas.addEventListener("pointermove", this.onPointerMove);
@@ -67,9 +68,9 @@ export class Bench {
     const view = await BenchScene.create(
       stage.environment,
       base,
-      loadTissue(base, stage.renderer, lite ? { maxSize: 1024, maxAnisotropy: 4 } : {}),
-      loadFinishes(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 4 } : {}),
-      lite ? 1024 : 2048,
+      loadTissue(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 1, lite: true } : {}),
+      lite ? Promise.resolve(null) : loadFinishes(base, stage.renderer),
+      { shadowMapSize: lite ? 512 : 2048, lite },
     );
     if (regionFor) view.regionFor = regionFor;
     return new Bench(view, stage);

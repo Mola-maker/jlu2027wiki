@@ -90,18 +90,22 @@ class Swarm {
   private readonly position = new Vector3();
   private readonly scale = new Vector3();
   private readonly turn = new Quaternion();
+  private lastT = Number.NaN;
 
   constructor(
     material: Material,
     private readonly paths: Path[],
     private readonly travel = 0.45,
+    lite = false,
   ) {
-    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 1), material, paths.length);
+    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, lite ? 0 : 1), material, paths.length);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
   }
 
   set(t: number): void {
+    if (t === this.lastT) return;
+    this.lastT = t;
     let n = 0;
     for (const p of this.paths) {
       if (t <= p.delay) continue;
@@ -133,13 +137,14 @@ function strip(left: [number, number][], right: [number, number][], z: number): 
 
 interface Parts {
   root: Object3D;
-  finishes: NeedleFinishes;
+  finishes: NeedleFinishes | null;
   /** The material of the ingredient's particles, shared with section 1's drug. */
   drug: Material;
   /** The wireframe the ideas of section 6 are drawn in. */
   idea: Material;
   /** Meshes section 6 looks through, with their own material and a see-through one. */
   xray: { mesh: Mesh; solid: Material; clear: Material }[];
+  lite?: boolean;
 }
 
 export class StoryEffects {
@@ -289,7 +294,7 @@ export class StoryEffects {
         });
       }
     }
-    const swarm = new Swarm(this.parts.drug, paths);
+    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.45, Boolean(this.parts.lite));
     this.parts.root.add(swarm.mesh);
     this.add("s2", (frame) => swarm.set(stage(frame, 70, 98)));
   }
@@ -333,7 +338,7 @@ export class StoryEffects {
         size: 0.009 + 0.004 * random(),
       });
     }
-    const swarm = new Swarm(this.parts.drug, paths, 0.4);
+    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.4, Boolean(this.parts.lite));
     this.parts.root.add(swarm.mesh);
     this.add("s3", (frame) => {
       const out = withdrawn(frame, 19, 27);
@@ -352,8 +357,8 @@ export class StoryEffects {
     const needle = this.find("s3_coated");
     const shell = this.find("s3_coating");
     const chip = this.find("s3_chip_1");
-    const coating = lookMaterial("coating");
-    addFinish(coating, this.parts.finishes, "coating");
+    const coating = lookMaterial("coating", Boolean(this.parts.lite));
+    if (this.parts.finishes) addFinish(coating, this.parts.finishes, "coating");
     coating.transparent = true;
     shell.material = coating;
 
@@ -374,7 +379,7 @@ export class StoryEffects {
         size: 0.008 + 0.004 * random(),
       });
     }
-    const swarm = new Swarm(this.parts.drug, paths, 0.5);
+    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.5, Boolean(this.parts.lite));
     this.parts.root.add(swarm.mesh);
     this.add("s3", (frame) => {
       const release = stage(frame, 44, 58);
@@ -392,10 +397,10 @@ export class StoryEffects {
     const needle = this.find("s3_dissolving");
     const front = new Plane(new Vector3(0, 1, 0), -lineupTip);
     // Its own material: the clipping plane must not dissolve the patches' needles, which share the look's.
-    const material = lookMaterial("polymer");
-    addFinish(material, this.parts.finishes, "polymer");
+    const material = lookMaterial("polymer", Boolean(this.parts.lite));
+    if (this.parts.finishes) addFinish(material, this.parts.finishes, "polymer");
     material.clippingPlanes = [front];
-    material.clipShadows = true;
+    material.clipShadows = !this.parts.lite;
     needle.material = material;
 
     const random = rng(51);
@@ -415,7 +420,7 @@ export class StoryEffects {
         size: 0.008 + 0.004 * random(),
       });
     }
-    const swarm = new Swarm(this.parts.drug, paths, 0.38);
+    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.38, Boolean(this.parts.lite));
     this.parts.root.add(swarm.mesh);
     this.add("s3", (frame) => {
       const t = stage(frame, 70, 92);
@@ -430,7 +435,7 @@ export class StoryEffects {
     const x = lineupX(3);
     const fluid = this.find("s3_fluid");
     const head = new Plane(new Vector3(0, 1, 0), -lineupBase);
-    const material = lookMaterial("fluid");
+    const material = lookMaterial("fluid", Boolean(this.parts.lite));
     material.clippingPlanes = [head];
     fluid.material = material;
 
@@ -448,7 +453,7 @@ export class StoryEffects {
         size: 0.009 + 0.004 * random(),
       });
     }
-    const swarm = new Swarm(this.parts.drug, paths, 0.4);
+    const swarm = new Swarm(this.parts.drug, this.parts.lite ? paths.filter((_, i) => i % 2 === 0) : paths, 0.4, Boolean(this.parts.lite));
     this.parts.root.add(swarm.mesh);
     this.add("s3", (frame) => {
       const fill = stage(frame, 104, 113);
@@ -514,7 +519,7 @@ export class StoryEffects {
       });
     }
     const glow = new MeshBasicMaterial({ color: 0x9fc1f2, transparent: true, opacity: 0.85 });
-    const swarm = new Swarm(glow, released, 0.45);
+    const swarm = new Swarm(glow, this.parts.lite ? released.filter((_, i) => i % 2 === 0) : released, 0.45, Boolean(this.parts.lite));
     this.parts.root.add(swarm.mesh);
 
     // Sensing: the needles deep enough to reach interstitial fluid change colour; the rest do not.

@@ -13,10 +13,11 @@ import {
   Scene,
   SphereGeometry,
   SpotLight,
+  Texture,
+  TextureLoader,
   Vector2,
   Vector3,
   type Material,
-  type Texture,
 } from "three";
 import type { LightPose } from "./shots";
 
@@ -64,17 +65,21 @@ export class Rig {
   readonly rim = new DirectionalLight(LIGHT.rim.color, LIGHT.rim.intensity);
   readonly fill = new HemisphereLight(LIGHT.fill.sky, LIGHT.fill.ground, LIGHT.fill.intensity);
 
-  constructor(scene: Scene, shadowMapSize = 2048) {
-    this.key.castShadow = true;
-    this.key.shadow.mapSize.set(shadowMapSize, shadowMapSize);
-    Object.assign(this.key.shadow.camera, { near: KEY_DISTANCE / 4, far: KEY_DISTANCE * 2 });
-    // PCF with a radius gives the penumbra of a large softbox rather than a hard sun edge.
-    this.key.shadow.radius = 5;
-    this.key.shadow.bias = -0.0002;
-    this.key.shadow.normalBias = 0.012;
+  constructor(scene: Scene, shadowMapSize = 2048, castShadow = true) {
+    this.key.castShadow = castShadow;
+    if (castShadow) {
+      this.key.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+      Object.assign(this.key.shadow.camera, { near: KEY_DISTANCE / 4, far: KEY_DISTANCE * 2 });
+      // PCF with a radius gives the penumbra of a large softbox rather than a hard sun edge.
+      this.key.shadow.radius = 5;
+      this.key.shadow.bias = -0.0002;
+      this.key.shadow.normalBias = 0.012;
+    }
     scene.add(this.key, this.key.target, this.rim, this.rim.target, this.fill);
     this.aim(new Vector3());
   }
+
+  private readonly dir = new Vector3();
 
   /**
    * Places the lights as `pose` says, round `target` in three's frame: the storyboard's light moves.
@@ -86,9 +91,9 @@ export class Rig {
       const a = (azimuth! * Math.PI) / 180;
       const e = (elevation! * Math.PI) / 180;
       // The pose is measured like the camera, in model coordinates (z up, viewer at −y); three's y is up.
-      const direction = new Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+      this.dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
       light.target.position.copy(target);
-      light.position.copy(target).addScaledVector(direction, distance);
+      light.position.copy(target).addScaledVector(this.dir, distance);
       light.target.updateMatrixWorld();
     };
     place(this.key, pose.key, KEY_DISTANCE);
@@ -159,48 +164,57 @@ export type Role =
   | "drug"
   | "accent";
 
-/** The material for each part of the scene. Both views build theirs here, so they match. */
-export function lookMaterial(role: Role): MeshPhysicalMaterial {
-  const m = new MeshPhysicalMaterial({ name: `look_${role}` });
+/**
+ * The material for each part of the scene. Both views build theirs here, so they match.
+ * On `lite` devices, returns a `MeshStandardMaterial` (skipping sheen/clearcoat/ior) to cut
+ * shader compile time and fragment cost significantly while keeping the same colour and lighting.
+ */
+export function lookMaterial(role: Role, lite = false): MeshStandardMaterial {
+  const m = lite ? new MeshStandardMaterial({ name: `look_${role}` }) : new MeshPhysicalMaterial({ name: `look_${role}` });
+  const phys = lite ? null : (m as MeshPhysicalMaterial);
   switch (role) {
     case "skinSurface":
       // Sheen gives skin its velvet edge light; a faint clearcoat is the sebum gloss.
-      Object.assign(m, { roughness: 0.55, sheen: 0.35, sheenRoughness: 0.5, clearcoat: 0.1, clearcoatRoughness: 0.45, specularIntensity: 0.35 });
-      m.sheenColor.set(0xffcbb4);
+      m.roughness = 0.55;
+      if (phys) {
+        Object.assign(phys, { sheen: 0.35, sheenRoughness: 0.5, clearcoat: 0.1, clearcoatRoughness: 0.45, specularIntensity: 0.35 });
+        phys.sheenColor.set(0xffcbb4);
+      }
       break;
     case "viableEpidermis":
-      Object.assign(m, { roughness: 0.6, sheen: 0.3, sheenRoughness: 0.6, specularIntensity: 0.3 });
-      m.sheenColor.set(0xffb3a0);
+      m.roughness = 0.6;
+      if (phys) {
+        Object.assign(phys, { sheen: 0.3, sheenRoughness: 0.6, specularIntensity: 0.3 });
+        phys.sheenColor.set(0xffb3a0);
+      }
       break;
     case "dermis":
-      Object.assign(m, { roughness: 0.68, sheen: 0.25, sheenRoughness: 0.7, specularIntensity: 0.25 });
-      m.sheenColor.set(0xe88d8d);
+      m.roughness = 0.68;
+      if (phys) {
+        Object.assign(phys, { sheen: 0.25, sheenRoughness: 0.7, specularIntensity: 0.25 });
+        phys.sheenColor.set(0xe88d8d);
+      }
       break;
     case "backing":
-      Object.assign(m, { roughness: 0.34, clearcoat: 0.45, clearcoatRoughness: 0.25 });
+      m.roughness = lite ? 0.28 : 0.34;
+      if (phys) Object.assign(phys, { clearcoat: 0.45, clearcoatRoughness: 0.25 });
       m.color.copy(PALETTE.backing);
       break;
     case "film":
-      Object.assign(m, { roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide });
+      Object.assign(m, { roughness: 0.12, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide });
+      if (phys) Object.assign(phys, { clearcoat: 1, clearcoatRoughness: 0.08 });
       m.color.copy(PALETTE.film);
       break;
     case "polymer":
       // Drawn as clear plastic: thin, glossy, mostly see-through, bright at grazing angles.
-      Object.assign(m, {
-        roughness: 0.05,
-        clearcoat: 1,
-        clearcoatRoughness: 0.04,
-        ior: 1.5,
-        specularIntensity: 1,
-        transparent: true,
-        opacity: 0.72,
-        envMapIntensity: 1.2,
-      });
+      Object.assign(m, { roughness: 0.08, transparent: true, opacity: 0.72, envMapIntensity: 1.2 });
+      if (phys) Object.assign(phys, { roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.04, ior: 1.5, specularIntensity: 1 });
       m.color.copy(PALETTE.polymer);
       break;
     case "polymerSection":
       // A sawn face is frosted: it scatters the front light instead of mirroring the dark room.
-      Object.assign(m, { roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3, transparent: true, opacity: 0.9, envMapIntensity: 1.1 });
+      Object.assign(m, { roughness: 0.38, transparent: true, opacity: 0.9, envMapIntensity: 1.1 });
+      if (phys) Object.assign(phys, { clearcoat: 0.3, clearcoatRoughness: 0.3 });
       m.color.copy(PALETTE.polymer);
       break;
     case "steel":
@@ -213,19 +227,23 @@ export function lookMaterial(role: Role): MeshPhysicalMaterial {
       m.color.copy(PALETTE.steel);
       break;
     case "coating":
-      Object.assign(m, { roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+      m.roughness = 0.26;
+      if (phys) Object.assign(phys, { roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2 });
       m.color.copy(PALETTE.coating);
       break;
     case "fluid":
-      Object.assign(m, { roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.78 });
+      Object.assign(m, { roughness: 0.08, transparent: true, opacity: 0.78 });
+      if (phys) Object.assign(phys, { roughness: 0.05, clearcoat: 1 });
       m.color.copy(PALETTE.fluid);
       break;
     case "ointment":
-      Object.assign(m, { roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.55, depthWrite: false });
+      Object.assign(m, { roughness: 0.08, transparent: true, opacity: 0.55, depthWrite: false });
+      if (phys) Object.assign(phys, { roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 });
       m.color.copy(PALETTE.ointment);
       break;
     case "drug":
-      Object.assign(m, { roughness: 0.35, clearcoat: 0.5 });
+      m.roughness = 0.3;
+      if (phys) Object.assign(phys, { roughness: 0.35, clearcoat: 0.5 });
       m.color.copy(PALETTE.drug);
       break;
     case "accent":
@@ -260,9 +278,9 @@ export const STORY_ROLES: Record<string, Role> = {
  * clear plastic then reflect shapes that agree with the lights instead of an unrelated room, and
  * the strips draw the long highlights that model a needle's cone.
  */
-export function studioScene(): Scene {
+export function studioScene(lite = false): Scene {
   const scene = new Scene();
-  const room = new Mesh(new SphereGeometry(50, 32, 16), new MeshBasicMaterial({ color: 0x17191d, side: BackSide }));
+  const room = new Mesh(new SphereGeometry(50, lite ? 12 : 32, lite ? 8 : 16), new MeshBasicMaterial({ color: 0x17191d, side: BackSide }));
   scene.add(room);
   const panel = (direction: Vector3, width: number, height: number, color: Color) => {
     const mesh = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ color, side: DoubleSide }));
@@ -283,6 +301,52 @@ export function studioScene(): Scene {
 export interface TextureLoadOptions {
   maxSize?: number;
   maxAnisotropy?: number;
+  lite?: boolean;
+}
+
+/**
+ * Loads an image off the main thread via `createImageBitmap` when possible, resizing down to
+ * `maxSize` without blocking scrolling on mobile devices; falls back to `TextureLoader`.
+ */
+export async function loadOptimizedTexture(url: string, loader: TextureLoader, maxSize: number): Promise<Texture> {
+  if (Number.isFinite(maxSize) && maxSize > 0 && typeof createImageBitmap === "function" && typeof fetch === "function") {
+    try {
+      const response = await fetch(url);
+      if (response.ok) {
+        const blob = await response.blob();
+        const bitmap = await createImageBitmap(blob, { imageOrientation: "flipY" });
+        const largest = Math.max(bitmap.width, bitmap.height);
+        let source: ImageBitmap = bitmap;
+        if (largest > maxSize) {
+          const scale = maxSize / largest;
+          const w = Math.max(1, Math.round(bitmap.width * scale));
+          const h = Math.max(1, Math.round(bitmap.height * scale));
+          try {
+            const resized = await createImageBitmap(bitmap, { resizeWidth: w, resizeHeight: h, resizeQuality: "medium" });
+            bitmap.close();
+            source = resized;
+          } catch {
+            // Safari versions without resizeWidth fall back to a 2D canvas below.
+            const texture = new Texture(bitmap);
+            texture.flipY = false;
+            downsampleTexture(texture, maxSize);
+            bitmap.close();
+            texture.needsUpdate = true;
+            return texture;
+          }
+        }
+        const texture = new Texture(source);
+        texture.flipY = false;
+        texture.needsUpdate = true;
+        return texture;
+      }
+    } catch {
+      // Fall through to standard TextureLoader.
+    }
+  }
+  const texture = await loader.loadAsync(url);
+  downsampleTexture(texture, maxSize);
+  return texture;
 }
 
 /** Shrinks a texture on a 2D canvas when either side exceeds `maxSize`, reducing VRAM on lite devices. */

@@ -14,10 +14,13 @@ import { loadTissue } from "./tissue";
 export const BENCH_SECTION = "engineering";
 /** Scenes more than this many sections from the current one are released. */
 const KEEP_DISTANCE = 2;
+const KEEP_DISTANCE_LITE = 1;
 /** The narrowest band, in CSS pixels, worth framing a shot in; below it the shot uses the full width. */
 const MIN_REGION = 320;
 /** Seconds the camera takes to cover about two thirds of the way to the frame the scroll asks for. */
 const LAG = 0.22;
+/** Snappier follow on mobile/lite so scrolling settles quickly without trailing dozens of GPU frames. */
+const LAG_LITE = 0.06;
 /** How long a beat's number takes to count up, in milliseconds. */
 const COUNT_MS = 900;
 
@@ -34,6 +37,9 @@ interface Scene {
   /** The clip the section plays, or null for the bench and for sections without one. */
   clip: string | null;
   beats: BeatInfo[];
+  beatFrames: BeatFrames[];
+  lastPlayed: string;
+  lastTitle: boolean;
 }
 
 interface Pin {
@@ -70,6 +76,16 @@ export class L1 {
   private hot: string | null = null;
   private counting: { element: HTMLElement; value: number; start: number } | null = null;
   private readonly listeners = new AbortController();
+  private readonly lite: boolean;
+  private disposed = false;
+  private scrollDirty = true;
+  private layoutDirty = true;
+  private lastScrollAt = 0;
+  private lastLocated: { scene: Scene; scrolled: number } | null = null;
+  private lastOnBench: boolean | null = null;
+  private cachedNavBottom = 48;
+  private cachedNavLeft: number | null = null;
+  private cachedBenchLeft: number | null = null;
 
   private constructor(
     private readonly stage: Stage,
@@ -77,9 +93,37 @@ export class L1 {
     private lang: Lang,
     private reducedMotion: boolean,
   ) {
-    story.regionFor = storyRegion;
+    this.lite = stage.profile === "lite";
+    story.regionFor = (width, height) => this.storyRegion(width, height);
     stage.onTick = () => this.tick();
     const signal = this.listeners.signal;
+    window.addEventListener(
+      "scroll",
+      () => {
+        this.lastScrollAt = performance.now();
+        this.scrollDirty = true;
+        this.stage.invalidate();
+      },
+      { passive: true, signal },
+    );
+    window.addEventListener(
+      "resize",
+      () => {
+        this.layoutDirty = true;
+        this.scrollDirty = true;
+        this.stage.invalidate();
+      },
+      { passive: true, signal },
+    );
+    document.addEventListener(
+      "toggle",
+      () => {
+        this.layoutDirty = true;
+        this.scrollDirty = true;
+        this.stage.invalidate();
+      },
+      { capture: true, signal },
+    );
     // Tabbing into a beat's links plays the story to that beat, so what has focus is on screen.
     document.addEventListener("focusin", (event) => this.reveal(event.target), { signal });
     document.addEventListener(
@@ -97,15 +141,20 @@ export class L1 {
     stage.tag.textContent = STAGE.loading[lang];
     try {
       const lite = options.profile === "lite";
-      const tissue = loadTissue(base, stage.renderer, lite ? { maxSize: 1024, maxAnisotropy: 4 } : {});
-      const finishes = loadFinishes(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 4 } : {});
+      const tissue = loadTissue(base, stage.renderer, lite ? { maxSize: 512, maxAnisotropy: 1, lite: true } : {});
+      const finishes = lite ? Promise.resolve(null) : loadFinishes(base, stage.renderer);
       const story = await StoryView.load(`${base}models/story.glb`, stage.environment, tissue, finishes, stage.overlay, lang, {
-        shadowMapSize: lite ? 1024 : 2048,
+        shadowMapSize: lite ? 512 : 2048,
+        lite,
       });
       // The caller binds the page once it has turned the page into scenes.
       const l1 = new L1(stage, story, lang, options.reducedMotion);
       stage.setView(story);
       stage.start();
+      // Pre-compile hidden sections & micro layers after the first frame settles so scrolling never stalls.
+      window.setTimeout(() => {
+        if (!l1.disposed) void story.precompile(stage.renderer, () => l1.disposed, () => performance.now() - l1.lastScrollAt < 180);
+      }, 250);
       return l1;
     } catch (error) {
       stage.dispose();
@@ -145,7 +194,7 @@ export class L1 {
       });
       // The captions stay short on the stage; the details open on request.
       if (plays) element.querySelectorAll("details.beat-more").forEach((details) => details.removeAttribute("open"));
-      return { element, clip: plays ? clip : null, beats };
+      return { element, clip: plays ? clip : null, beats, beatFrames: beats.map((b) => b.frames), lastPlayed: "", lastTitle: false };
     });
 
     const section = document.getElementById(BENCH_SECTION);
@@ -153,10 +202,14 @@ export class L1 {
     this.current = null;
     this.activeBeat = null;
     this.clip = "";
+    this.lastOnBench = null;
+    this.layoutDirty = true;
+    this.scrollDirty = true;
     this.stage.invalidate();
   }
 
   dispose(): void {
+    this.disposed = true;
     document.documentElement.classList.remove("l1-bench", "l1-clean");
     this.listeners.abort();
     for (const scene of this.scenes) {
@@ -173,79 +226,135 @@ export class L1 {
     this.stage.dispose();
   }
 
+  private measureLayout(height: number): void {
+    if (!this.layoutDirty) return;
+    this.layoutDirty = false;
+    const nav = document.querySelector(".progress")?.getBoundingClientRect();
+    this.cachedNavBottom = nav ? Math.min(Math.round(height * 0.25), Math.max(0, Math.round(nav.bottom))) : 48;
+    this.cachedNavLeft = nav ? nav.left : null;
+    const column = document.getElementById(BENCH_SECTION)?.getBoundingClientRect();
+    this.cachedBenchLeft = column ? column.left : null;
+  }
+
+  private storyRegion(width: number, height: number): Region {
+    this.measureLayout(height);
+    if (width < MIN_WIDTH) {
+      return { left: 0, right: width, top: this.cachedNavBottom + 8, bottom: Math.round(height * 0.54) };
+    }
+    const left = Math.min(width * 0.3, 480);
+    const right = this.cachedNavLeft !== null && this.cachedNavLeft > left ? this.cachedNavLeft - 24 : width;
+    return right - left >= MIN_REGION ? { left, right } : { left: 0, right: width };
+  }
+
+  private benchRegion(width: number, height: number): Region {
+    this.measureLayout(height);
+    if (width < MIN_WIDTH) {
+      return { left: 0, right: width, top: this.cachedNavBottom, bottom: Math.round(height * 0.46) };
+    }
+    const right = this.cachedBenchLeft !== null ? this.cachedBenchLeft - 24 : width;
+    return right >= MIN_REGION ? { left: 0, right } : { left: 0, right: width };
+  }
+
   /** The scene under the middle of the window, and how many screens it has scrolled since its frame stuck. */
   private locateScene(): { scene: Scene; scrolled: number } | null {
+    if (!this.scrollDirty && this.lastLocated) return this.lastLocated;
+    this.scrollDirty = false;
     const height = window.innerHeight;
     let before: Scene | null = null;
     for (const scene of this.scenes) {
       const rect = scene.element.getBoundingClientRect();
       if (rect.top > height / 2) break;
       before = scene;
-      if (rect.bottom > height / 2) return { scene, scrolled: -rect.top / height };
+      if (rect.bottom > height / 2) {
+        this.lastLocated = { scene, scrolled: -rect.top / height };
+        return this.lastLocated;
+      }
     }
     // Above the first section the opening shows the first scene; below the last, the last one holds.
     const scene = before ?? this.scenes[0];
     if (!scene) return null;
-    return { scene, scrolled: before ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY };
+    this.lastLocated = { scene, scrolled: before ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY };
+    return this.lastLocated;
   }
 
-  private tick(): void {
+  private tick(): boolean {
     const now = performance.now();
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.countUp(now);
+    const counting = this.counting !== null;
     if (this.pinned) {
       this.showPinned(this.pinned);
-      return;
+      return counting;
     }
     const found = this.locateScene();
-    if (!found) return;
+    if (!found) return counting;
     const { scene, scrolled } = found;
     if (scene !== this.current) {
-      this.current?.element.classList.remove("is-title");
+      if (this.current?.lastTitle) {
+        this.current.element.classList.remove("is-title");
+        this.current.lastTitle = false;
+      }
       this.current = scene;
       this.manageBench(this.scenes.indexOf(scene));
     }
 
     const onBench = scene.element.id === BENCH_SECTION && this.bench !== null;
-    // The bench is drawn to scale, so the "not to scale" tag does not apply to it.
-    this.stage.tag.hidden = onBench;
-    document.documentElement.classList.toggle("l1-bench", onBench);
+    if (onBench !== this.lastOnBench) {
+      this.lastOnBench = onBench;
+      // The bench is drawn to scale, so the "not to scale" tag does not apply to it.
+      this.stage.tag.hidden = onBench;
+      document.documentElement.classList.toggle("l1-bench", onBench);
+    }
     if (onBench) {
       this.setBeat(null);
       this.stage.setView(this.bench!.view);
-      return;
+      return counting;
     }
     if (!scene.clip) {
       // Section 5 before the bench has loaded: hold the end of section 4, where it leaves off.
       const previous = this.scenes[this.scenes.indexOf(scene) - 1];
       const end = previous?.beats.at(-1)?.frames.to ?? 0;
-      this.show(previous?.clip ?? "s1", end, dt, null);
-      return;
+      return this.show(previous?.clip ?? "s1", end, dt, null) || counting;
     }
 
-    const place = locate(scrolled, scene.beats.map((b) => b.frames), this.spans);
-    scene.element.classList.toggle("is-title", place.title && scrolled > -0.25);
-    scene.element.style.setProperty("--played", place.played.toFixed(4));
+    const place = locate(scrolled, scene.beatFrames, this.spans);
+    const isTitle = place.title && scrolled > -0.25;
+    if (isTitle !== scene.lastTitle) {
+      scene.lastTitle = isTitle;
+      scene.element.classList.toggle("is-title", isTitle);
+    }
+    const played = (Math.round(place.played * 500) / 500).toFixed(3);
+    if (played !== scene.lastPlayed) {
+      scene.lastPlayed = played;
+      scene.element.style.setProperty("--played", played);
+    }
     const beat = place.beat >= 0 ? scene.beats[place.beat]! : null;
     this.setBeat(beat);
     // Before and between beats the labels of the nearest beat stay, so the scene does not go bare.
     const labelled = beat ?? (place.title ? null : scene.beats.at(-1)!);
-    this.show(scene.clip, place.frame, dt, labelled);
+    return this.show(scene.clip, place.frame, dt, labelled) || counting;
   }
 
-  /** Eases the shown frame towards `wanted`; a new clip is a cut. */
-  private show(clip: string, wanted: number, dt: number, beat: BeatInfo | null): void {
+  /** Eases the shown frame towards `wanted`; a new clip is a cut. Returns true while still easing. */
+  private show(clip: string, wanted: number, dt: number, beat: BeatInfo | null): boolean {
+    let moving = false;
     if (clip !== this.clip) {
       if (this.clip && !this.reducedMotion) this.stage.dip();
       this.clip = clip;
       this.frame = wanted;
+    } else if (this.reducedMotion) {
+      this.frame = wanted;
     } else {
-      this.frame = this.reducedMotion ? wanted : follow(this.frame, wanted, dt, LAG);
+      const lag = this.lite ? LAG_LITE : LAG;
+      const next = follow(this.frame, wanted, dt, lag);
+      this.frame = this.lite && Math.abs(next - wanted) < 0.015 ? wanted : next;
+      moving = this.frame !== wanted;
     }
     this.story.setShot(clip, this.frame);
     this.story.setLabels(beat?.labels ?? [], beat === this.activeBeat ? (beat?.cues ?? []) : [], this.hot);
     this.stage.setView(this.story);
+    return moving;
   }
 
   private setBeat(beat: BeatInfo | null): void {
@@ -313,18 +422,20 @@ export class L1 {
   private manageBench(index: number): void {
     const benchIndex = this.scenes.findIndex((s) => s.element.id === BENCH_SECTION);
     if (benchIndex < 0) return;
-    const near = Math.abs(index - benchIndex) <= KEEP_DISTANCE;
+    const distance = this.lite ? KEEP_DISTANCE_LITE : KEEP_DISTANCE;
+    const near = Math.abs(index - benchIndex) <= distance;
     if (near && !this.bench && !this.benchLoading) {
       const loading = import("../lab/bench")
-        .then(({ Bench }) => Bench.create(this.stage, benchRegion))
+        .then(({ Bench }) => Bench.create(this.stage, (width, height) => this.benchRegion(width, height)))
         .then((bench) => {
-          if (this.benchLoading !== loading) {
+          if (this.benchLoading !== loading || this.disposed) {
             bench.dispose();
             return;
           }
           this.bench = bench;
           const section = document.getElementById(BENCH_SECTION);
           if (section) bench.attach(section, this.lang);
+          this.scrollDirty = true;
           this.stage.invalidate();
         })
         .catch((error: unknown) => {
@@ -351,33 +462,4 @@ function readPin(search: string): Pin | null {
   if (!match) return null;
   if (params.get("chrome") === "off") document.documentElement.classList.add("l1-clean");
   return { clip: match[1]!, frame: Number(match[3] ?? 0), share: match[2] !== "@" };
-}
-
-function navBottom(height: number): number {
-  const rect = document.querySelector(".progress")?.getBoundingClientRect();
-  return rect ? Math.min(Math.round(height * 0.25), Math.max(0, Math.round(rect.bottom))) : 48;
-}
-
-/** Left of section 5's column on wide screens, or the pinned upper band on narrow screens. */
-function benchRegion(width: number, height: number): Region {
-  if (width < MIN_WIDTH) {
-    return { left: 0, right: width, top: navBottom(height), bottom: Math.round(height * 0.46) };
-  }
-  const column = document.getElementById(BENCH_SECTION)?.getBoundingClientRect();
-  const right = column ? column.left - 24 : width;
-  return right >= MIN_REGION ? { left: 0, right } : { left: 0, right: width };
-}
-
-/**
- * On wide screens, the subject sits right of centre, clear of captions in the lower left and nav on the right.
- * On narrow screens, it sits in the upper band above the bottom captions and below the top nav bar.
- */
-function storyRegion(width: number, height: number): Region {
-  if (width < MIN_WIDTH) {
-    return { left: 0, right: width, top: navBottom(height) + 8, bottom: Math.round(height * 0.54) };
-  }
-  const nav = document.querySelector(".progress")?.getBoundingClientRect();
-  const left = Math.min(width * 0.3, 480);
-  const right = nav && nav.left > left ? nav.left - 24 : width;
-  return right - left >= MIN_REGION ? { left, right } : { left: 0, right: width };
 }

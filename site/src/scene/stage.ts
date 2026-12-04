@@ -27,7 +27,7 @@ export interface View {
   /** Draws the view, when it takes more than one pass; the stage has set up the camera. */
   render?(renderer: WebGLRenderer): void;
   /** Places HTML overlays after a render. */
-  afterRender?(width: number, height: number): void;
+  afterRender?(width: number, height: number, region: Region): void;
   setTier(tier: Tier): void;
   /** Called when another view takes the stage; overlays the view placed should go. */
   onHide?(): void;
@@ -59,6 +59,7 @@ export class Stage {
   private view: View | null = null;
   private dirty = true;
   private frame = 0;
+  private scheduled = false;
   private last = 0;
   private lastRendered = false;
   private running = false;
@@ -66,11 +67,15 @@ export class Stage {
   private disposed = false;
   private restoreTimer = 0;
   private debug: HTMLElement | null = null;
+  private lastTagLeft = Number.NaN;
+  private lastStageX = Number.NaN;
+  private lastStageY = Number.NaN;
+  private lastTagBottom = Number.NaN;
   /** In development, `?tier=hold` keeps full quality however slow the frames, for reviewing shots in a software renderer. */
   private readonly holdTier = import.meta.env.DEV && new URLSearchParams(window.location.search).get("tier") === "hold";
   private readonly resizeObserver: ResizeObserver;
-  /** Called every animation frame before the view updates; the controller picks the view here. */
-  onTick: (() => void) | null = null;
+  /** Called before each animation frame; return true while the controller has ongoing motion/easing. */
+  onTick: (() => boolean | void) | null = null;
 
   constructor(
     private readonly onFallback: (reason: string) => void,
@@ -79,7 +84,12 @@ export class Stage {
     this.container = options.container ?? null;
     this.profile = options.profile ?? "full";
     this.onRestore = options.onRestore;
-    this.maxPixelRatio = this.profile === "lite" ? 1.5 : 2;
+    const lite = this.profile === "lite";
+    this.maxPixelRatio = lite ? 1 : 2;
+    if (lite) {
+      // Lite starts at DPR 1 without shadows, so the governor only needs to step down to "low" if still slow.
+      this.governor.tier = 2;
+    }
     const container = this.container;
 
     this.canvas = document.createElement("canvas");
@@ -96,13 +106,18 @@ export class Stage {
 
     // The canvas is transparent: the pool of light behind the subject is a CSS gradient under it,
     // centred on the view's region (see --stage-x / --stage-y in styles.css), which costs no fill rate.
-    this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.renderer = new WebGLRenderer({
+      canvas: this.canvas,
+      antialias: !lite,
+      alpha: true,
+      powerPreference: lite ? "default" : "high-performance",
+    });
     this.renderer.outputColorSpace = SRGBColorSpace;
     // Neutral keeps the skin's hue and saturation and only rolls off the highlights.
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.enabled = !lite;
+    if (!lite) this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.setClearColor(0x000000, 0);
     // The storyboard dissolves and fills needles with clipping planes on their own materials.
     this.renderer.localClippingEnabled = true;
@@ -111,7 +126,7 @@ export class Stage {
     this.renderer.info.autoReset = false;
 
     const pmrem = new PMREMGenerator(this.renderer);
-    const studio = studioScene();
+    const studio = studioScene(lite);
     this.environment = pmrem.fromScene(studio, 0.03).texture;
     disposeTree(studio);
     pmrem.dispose();
@@ -133,6 +148,7 @@ export class Stage {
     view?.setTier(this.governor.name);
     this.dirty = true;
     this.canvas.classList.toggle("stage-empty", view === null);
+    this.requestFrame();
   }
 
   get currentView(): View | null {
@@ -141,18 +157,27 @@ export class Stage {
 
   invalidate(): void {
     this.dirty = true;
+    this.requestFrame();
   }
 
   start(): void {
     if (this.running) return;
     this.running = true;
     this.last = performance.now();
-    this.frame = requestAnimationFrame(this.tick);
+    this.requestFrame();
   }
 
   stop(): void {
     this.running = false;
+    this.scheduled = false;
     cancelAnimationFrame(this.frame);
+  }
+
+  private requestFrame(): void {
+    if (!this.running || this.contextLost || this.scheduled || this.disposed) return;
+    this.scheduled = true;
+    this.last = performance.now();
+    this.frame = requestAnimationFrame(this.tick);
   }
 
   /** Briefly dims the canvas, to soften a cut between shots. */
@@ -192,6 +217,7 @@ export class Stage {
     const { width, height } = this.size;
     this.renderer.setSize(width, height, false);
     this.dirty = true;
+    this.requestFrame();
   }
 
   private applyTier(tier: Tier): void {
@@ -224,9 +250,13 @@ export class Stage {
   };
 
   private readonly onVisibility = (): void => {
-    if (!this.contextLost || this.disposed) return;
-    if (document.hidden) clearTimeout(this.restoreTimer);
-    else this.armRestoreTimeout();
+    if (this.disposed) return;
+    if (this.contextLost) {
+      if (document.hidden) clearTimeout(this.restoreTimer);
+      else this.armRestoreTimeout();
+      return;
+    }
+    if (!document.hidden && this.dirty) this.requestFrame();
   };
 
   private armRestoreTimeout(): void {
@@ -239,19 +269,20 @@ export class Stage {
   }
 
   private readonly tick = (now: number): void => {
+    this.scheduled = false;
     if (!this.running || this.contextLost) return;
-    this.frame = requestAnimationFrame(this.tick);
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     const frameMs = now - this.last;
     this.last = now;
     if (document.hidden) {
       this.lastRendered = false;
       return;
     }
-    this.onTick?.();
+    const keepGoing = this.onTick?.() === true;
     const view = this.view;
     if (!view) {
       this.lastRendered = false;
+      if (keepGoing) this.scheduleNext();
       return;
     }
     const changed = view.update(dt);
@@ -259,11 +290,15 @@ export class Stage {
       this.lastRendered = false;
       this.governor.reset();
       this.updateDebug();
+      if (keepGoing) this.scheduleNext();
       return;
     }
     this.dirty = false;
     const { width, height } = this.size;
-    if (width === 0 || height === 0) return;
+    if (width === 0 || height === 0) {
+      if (keepGoing) this.scheduleNext();
+      return;
+    }
     const region = view.region(width, height);
     const fit = fitToRegion(view.designFov, view.designAspect, width, height, region);
     const camera = view.camera;
@@ -273,15 +308,34 @@ export class Stage {
     this.renderer.info.reset();
     if (view.render) view.render(this.renderer);
     else this.renderer.render(view.scene, camera);
-    view.afterRender?.(width, height);
+    view.afterRender?.(width, height, region);
+
+    // Only write CSS layout properties when the region actually changes; writing to document.body
+    // every frame forces a full-document style recalculation on iOS WebKit during scroll.
     const top = region.top ?? 0;
     const bottom = region.bottom ?? height;
-    this.tag.style.transform = `translateX(${Math.round(region.left)}px)`;
-    // The light pool and vignette in styles.css centre on the region; the canvas and overlay inherit this.
+    const tagLeft = Math.round(region.left);
+    const stageX = Math.round((region.left + region.right) / 2);
+    const stageY = Math.round((top + bottom) / 2);
+    const tagBottom = Math.max(0, Math.round(height - bottom));
+    if (tagLeft !== this.lastTagLeft) {
+      this.lastTagLeft = tagLeft;
+      this.tag.style.transform = `translateX(${tagLeft}px)`;
+    }
     const target = this.container ?? document.body;
-    target.style.setProperty("--stage-x", `${Math.round((region.left + region.right) / 2)}px`);
-    target.style.setProperty("--stage-y", `${Math.round((top + bottom) / 2)}px`);
-    target.style.setProperty("--stage-tag-bottom", `${Math.max(0, Math.round(height - bottom))}px`);
+    if (stageX !== this.lastStageX) {
+      this.lastStageX = stageX;
+      target.style.setProperty("--stage-x", `${stageX}px`);
+    }
+    if (stageY !== this.lastStageY) {
+      this.lastStageY = stageY;
+      target.style.setProperty("--stage-y", `${stageY}px`);
+    }
+    if (tagBottom !== this.lastTagBottom) {
+      this.lastTagBottom = tagBottom;
+      target.style.setProperty("--stage-tag-bottom", `${tagBottom}px`);
+    }
+
     // Only consecutive rendered frames say anything about the frame rate.
     if (this.lastRendered) {
       const step = this.governor.sample(frameMs, now);
@@ -289,7 +343,14 @@ export class Stage {
     }
     this.lastRendered = true;
     this.updateDebug();
+    if (changed || this.dirty || keepGoing) this.scheduleNext();
   };
+
+  private scheduleNext(): void {
+    if (!this.running || this.contextLost || this.scheduled || this.disposed) return;
+    this.scheduled = true;
+    this.frame = requestAnimationFrame(this.tick);
+  }
 
   private readonly toggleDebug = (event: KeyboardEvent): void => {
     if (event.key !== "`") return;
